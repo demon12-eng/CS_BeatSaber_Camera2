@@ -20,8 +20,9 @@ Background and sources: [RESEARCH.md](RESEARCH.md).
 
 ## Status (2026-12-25)
 
-- Done: rendering work for URP and fail-safe game hooks (`Compat/`), merged into `main`.
-- In progress: a checker for new game versions (`tools/CompatCheck`), and source builds of the missing mods.
+- Done and merged into `main`: rendering work for URP, fail-safe game hooks (`Compat/`), and a checker for new game versions (`tools/CompatCheck`).
+- The checker finds nothing broken on 1.46.0 or on the real 1.47.0 game files.
+- In progress: source builds of the missing mods.
 - BSIPA, the official mods and our Camera2 are installed in the 1.47.0 game folder. **The game has not been launched with any of them yet.**
 - Nothing has been pushed. No fork exists on GitHub yet.
 
@@ -37,6 +38,18 @@ tools\build.ps1 -GameVersion 1.47.0 -Configuration Release
 The result is `bin\1.47.0\Release\Final\Plugins\Camera2.dll`. Always build with `build.ps1`: it sets options without which a restore can hang for minutes.
 
 `tools\get-mods.ps1` downloads official BeatMods releases with their dependencies and checks their hashes.
+
+## When a new Beat Saber version comes out
+
+```powershell
+tools\check.ps1 -GameVersion 1.48.0 -Baseline 1.47.0
+```
+
+This downloads the new reference assemblies, builds the mod and lists everything it uses that is gone or changed, without the game. If the mod does not compile, the 1.47.0 build is checked instead. References are made by the community and can take a while to appear; `CompatCheck` can also check a real game folder.
+
+- Add `-Refresh` once BSML or another dependency has a release for the new version.
+- It cannot see changed behaviour behind an unchanged signature, GameObject and scene names, shaders or menu layouts. Those need a test in the game.
+- `.github/workflows/build.yml` runs the build and the check on GitHub. It has never run there yet.
 
 ## Where game updates are handled
 
@@ -79,8 +92,7 @@ Logs are in `Logs\_latest.log` in the game folder.
 ## Next steps
 
 1. First launch, then read the log and run the tests above. If the game does not start properly, try again without `Plugins\Camera2.dll`.
-2. Merge the checker branch.
-3. Review the source builds of the missing mods and ask before installing them.
-4. Create the GitHub fork (needs `gh auth login`), then consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
+2. Review the source builds of the missing mods and ask before installing them.
+3. Create the GitHub fork (needs `gh auth login`), then consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
 
 Paths and access details for the owner's computers are in `LOCAL.md` in the repository root, which git ignores.
