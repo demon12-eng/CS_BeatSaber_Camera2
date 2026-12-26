@@ -23,7 +23,7 @@ Background and sources: [RESEARCH.md](RESEARCH.md).
 - Done and merged into `main`: rendering work for URP, fail-safe game hooks (`Compat/`), and a checker for new game versions (`tools/CompatCheck`).
 - The checker finds nothing broken on 1.46.0 or on the real 1.47.0 game files.
 - In progress: source builds of the missing mods.
-- BSIPA, the official mods and our Camera2 are installed in the 1.47.0 game folder. **The game has not been launched with any of them yet.**
+- BSIPA, the official mods and our Camera2 are installed in the 1.47.0 game folder. The first launches crashed because of a wrong Unity file (see Pitfalls). That is fixed, but **no launch has reached the menu yet.**
 - Nothing has been pushed. No fork exists on GitHub yet.
 
 ## Building
@@ -69,6 +69,8 @@ This downloads the new reference assemblies, builds the mod and lists everything
 
 ## Pitfalls
 
+- `IPA.exe -n` first restores the newest backup in `IPA\Backups`, even one from an older game version. On 2026-12-25 that put an old `UnityEngine.CoreModule.dll` into 1.47.0 and the game crashed in `mono-2.0-bdwgc.dll` before any mod loaded. After a game update, move old backups away first, or pass `--no-revert`. If it happens anyway, restore the file through "Verify integrity of game files" in Steam.
+- Sign of mismatched game files: `Player.log` starts with many "Unable to find type [UnityEngine.CoreModule.dll]" lines.
 - BSIPA compares `BeatSaberVersion.txt` with the game version. If they differ, it moves all of `Plugins` to `Old <version> Plugins` on launch. The 1.47.0 folder had a stale file, which was corrected.
 - BSIPA refuses to load mods if the game folder contains `.url` files or unexpected `.ini` files.
 - URP never calls `OnRenderImage` and ignores `depthTextureMode`. An exception in a render callback aborts the whole frame, headset included.
