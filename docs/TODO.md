@@ -36,7 +36,14 @@ Next steps:
 
 Questions for the owner: which maps stutter, is it in the headset or only on the monitor, and does 1.40.8 do it too?
 
-## 3. SaberDock
+## 3. Release Camera2 0.7.1
+
+- 0.7.0 was released on 2026-12-25 from commit `d08f9fb`. The DLL was built again without folder paths, its code is otherwise the same as the one the owner played with.
+- Release 0.7.1 after the test in the SaberDock instance, with the same notes on what it needs: BSIPA 4.3.8 and BSML 1.14.3 or newer.
+- Before a release, search the DLL for the user name. `PathMap` in `Camera2.csproj` keeps paths out since then. Builds of the other mods in `dist\source-mods` may still contain them.
+- Try it once with only BSIPA and BSML, in another copy of the game.
+
+## 4. SaberDock
 
 - It also lists the Steam folder and could install mods there. Consider a lock for that entry, so it cannot be changed by accident.
 - Songs downloaded in one copy do not show up in the other. Sharing the song folder would solve that, but the two would no longer be separate.

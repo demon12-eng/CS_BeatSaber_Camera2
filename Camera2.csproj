@@ -34,6 +34,8 @@
 	</PropertyGroup>
 	<PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
 		<DebugType>none</DebugType>
+		<!-- Some source paths end up in the DLL. Without this they show the folders, and user name, of whoever built it -->
+		<PathMap>$(MSBuildProjectDirectory)=Camera2</PathMap>
 		<OutputPath>bin\$(RefsVersion)\Release\</OutputPath>
 	</PropertyGroup>
 	<PropertyGroup Condition="$(DefineConstants.Contains('CIBuild')) OR '$(NCrunch)' == '1'">
