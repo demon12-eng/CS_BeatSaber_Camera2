@@ -1,0 +1,39 @@
+Source: https://github.com/Aeroluna/Vivify
+Commit: 747c13f8b487ad5882dc4b6ef5027956e45048b6
+
+diff --git a/Directory.Build.props b/Directory.Build.props
+new file mode 100644
+index 0000000..45942d5
+--- /dev/null
++++ b/Directory.Build.props
+@@ -0,0 +1,15 @@
++<Project>
++  <!-- Local build only: replaces LunaBSMod.Tasks 1.1.0 (login-only feed) with what its public source sets for configuration Release-1.46.0. -->
++  <PropertyGroup>
++    <DefineConstants>$(DefineConstants);RELEASE;V1_46_0;LATEST</DefineConstants>
++    <GameVersion>1.47.0</GameVersion>
++    <DebugType>portable</DebugType>
++    <Optimize>true</Optimize>
++    <BSMTProjectType>BSIPA</BSMTProjectType>
++    <GenerateManifest>true</GenerateManifest>
++  </PropertyGroup>
++  <ItemDefinitionGroup>
++    <Reference Private="False" />
++    <ProjectReference Private="False" />
++  </ItemDefinitionGroup>
++</Project>
+diff --git a/Vivify/Vivify.csproj b/Vivify/Vivify.csproj
+index dcee923..413b746 100644
+--- a/Vivify/Vivify.csproj
++++ b/Vivify/Vivify.csproj
+@@ -88,9 +88,8 @@
+   </ItemGroup>
+ 
+   <ItemGroup>
+-    <PackageReference Include="BeatSaberModdingTools.Tasks.Luna" Version="2.1.0"/>
++    <PackageReference Include="BeatSaberModdingTools.Tasks" Version="2.0.0-beta7" PrivateAssets="all"/>
+     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.*"/>
+-    <PackageReference Include="LunaBSMod.Tasks" Version="1.1.0"/>
+     <PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.354"/>
+   </ItemGroup>
+ </Project>

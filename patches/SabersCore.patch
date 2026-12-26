@@ -1,0 +1,406 @@
+Source: https://github.com/qqrz997/SabersCore.git
+Commit: a2be20e0931f9710ddd3009a68943a759aec1aaa
+
+diff --git a/SabersCore/Directory.Build.props b/SabersCore/Directory.Build.props
+index f06f89a..f9063e9 100644
+--- a/SabersCore/Directory.Build.props
++++ b/SabersCore/Directory.Build.props
+@@ -7,7 +7,7 @@
+     <PluginId>SabersCore</PluginId>
+     <PluginName>SabersCore</PluginName>
+     <Authors>qqrz997</Authors>
+-    <Version>1.1.2</Version>
++    <Version>1.1.2+own.1</Version>
+     <GameVersion>1.47.0</GameVersion>
+     <Description>Provides a way for modders to load custom saber assets and manage them from a centralized location.</Description>
+     <!--<PluginIcon></PluginIcon>-->
+diff --git a/SabersCore/Installers/AppInstaller.cs b/SabersCore/Installers/AppInstaller.cs
+index 4733d10..dd5dd7d 100644
+--- a/SabersCore/Installers/AppInstaller.cs
++++ b/SabersCore/Installers/AppInstaller.cs
+@@ -23,6 +23,7 @@ internal class AppInstaller : Installer
+         Container.Bind<SaberMetadataConverter>().AsSingle();
+         Container.Bind<Saber2Loader>().AsSingle();
+         Container.Bind<SaberLoader>().AsSingle();
++        Container.Bind<LegacyShaderRepair>().AsSingle();
+         Container.Bind<WhackerLoader>().AsSingle();
+         Container.Bind<SpriteCache>().AsSingle();
+     }
+diff --git a/SabersCore/SabersCore.csproj b/SabersCore/SabersCore.csproj
+index 2f0728d..4a93269 100644
+--- a/SabersCore/SabersCore.csproj
++++ b/SabersCore/SabersCore.csproj
+@@ -52,7 +52,7 @@
+         </Reference>
+         <Reference Include="BeatmapCore">
+             <Private>false</Private>
+-            <HintPath>$(BeatSaberDir) Manager\BSManager\BSInstances\1.40.6\Beat Saber_Data\Managed\BeatmapCore.dll</HintPath>
++            <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\BeatmapCore.dll</HintPath>
+         </Reference>
+         <Reference Include="BGLib.AppFlow">
+             <Private>false</Private>
+diff --git a/SabersCore/Services/Legacy/SaberLoader.cs b/SabersCore/Services/Legacy/SaberLoader.cs
+index d5448d9..d173fe1 100644
+--- a/SabersCore/Services/Legacy/SaberLoader.cs
++++ b/SabersCore/Services/Legacy/SaberLoader.cs
+@@ -12,9 +12,11 @@ namespace SabersCore.Services;
+ internal class SaberLoader
+ {
+     private readonly SpriteCache spriteCache;
++    private readonly LegacyShaderRepair legacyShaderRepair;
+ 
+-    public SaberLoader(SpriteCache spriteCache)
++    public SaberLoader(SpriteCache spriteCache, LegacyShaderRepair legacyShaderRepair)
+     {
++        this.legacyShaderRepair = legacyShaderRepair;
+         this.spriteCache = spriteCache;
+     }
+ 
+@@ -54,6 +56,8 @@ internal class SaberLoader
+             saberPrefab.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+             saberPrefab.name += $" {saberDescriptor.SaberName}";
+ 
++            legacyShaderRepair.RepairSaber(saberPrefab);
++
+             var icon = saberDescriptor.CoverImage;
+             if (icon != null && icon.texture != null)
+             {
+diff --git a/SabersCore/Services/LegacyShaderRepair.cs b/SabersCore/Services/LegacyShaderRepair.cs
+new file mode 100644
+index 0000000..086ded4
+--- /dev/null
++++ b/SabersCore/Services/LegacyShaderRepair.cs
+@@ -0,0 +1,316 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.IO.Compression;
++using System.Linq;
++using IPA.Utilities;
++using Newtonsoft.Json;
++using Newtonsoft.Json.Linq;
++using UnityEngine;
++using UnityEngine.Rendering;
++using Object = UnityEngine.Object;
++
++namespace SabersCore.Services;
++
++/// <summary>
++/// Swaps the shaders of old .saber files, which only support the VR rendering of old game versions, for versions of
++/// the same shaders that support single pass instanced rendering. The replacements are the .shaderbundle files that
++/// AssetBundleLoadingTools downloaded on game versions before 1.44.2.
++/// Shaders are only used if the render pipeline draws at least one of their passes, and if they pass a small draw test.
++/// </summary>
++internal class LegacyShaderRepair
++{
++    private const string InstancedStereoKeyword = "STEREO_INSTANCING_ON";
++
++    private static readonly ShaderTagId LightModeTag = new("LightMode");
++    private static readonly HashSet<string> DrawnLightModes = ["", "SRPDefaultUnlit", "UniversalForward", "UniversalForwardOnly"];
++    private static readonly string[] MainTextureNames = ["_MainTex", "_Tex", "_BaseMap"];
++
++    // Stand-ins for shaders without a usable replacement, in order of preference
++    private static readonly string[] OpaqueStandIns = ["BeatSaber/Lit Glow", "BeatSaber/Metallic", "BeatSaber/Unlit Glow"];
++    private static readonly string[] TransparentStandIns = ["Legacy Shaders/Particles/Alpha Blended", "Legacy Shaders/Particles/Additive"];
++    private static readonly string[] GameStandIns = ["Universal Render Pipeline/Simple Lit", "Universal Render Pipeline/Lit", "Universal Render Pipeline/Unlit"];
++
++    private sealed class Replacement(string name, HashSet<string> properties, AssetBundle bundle, string path)
++    {
++        private Shader? shader;
++        private bool? usable;
++
++        public string Name { get; } = name;
++        public HashSet<string> Properties { get; } = properties;
++        public Shader? Shader => shader != null ? shader : shader = bundle.LoadAsset<Shader>(path);
++        public bool Usable => usable ??= CheckUsable(Shader, $"{Name} ({Path.GetFileName(path)})");
++    }
++
++    private readonly Dictionary<string, bool> gameShaderResults = [];
++    private List<Replacement>? replacements;
++
++    public void RepairSaber(GameObject saberPrefab)
++    {
++        replacements ??= LoadReplacements();
++
++        var trailMaterials = saberPrefab
++            .GetComponentsInChildren<CustomSaber.CustomTrail>(true)
++            .Select(trail => trail.TrailMaterial)
++            .Where(material => material != null)
++            .Distinct()
++            .ToArray();
++        var rendererMaterials = saberPrefab
++            .GetComponentsInChildren<Renderer>(true)
++            .SelectMany(renderer => renderer.sharedMaterials)
++            .Where(material => material != null)
++            .Distinct()
++            .Except(trailMaterials);
++
++        foreach (var material in rendererMaterials) TryRepair(material, false);
++        foreach (var material in trailMaterials) TryRepair(material, true);
++    }
++
++    private void TryRepair(Material material, bool isTrail)
++    {
++        try
++        {
++            Repair(material, isTrail);
++        }
++        catch (Exception ex)
++        {
++            Plugin.Log.Error($"Could not replace the shader of material '{material.name}'\n{ex}");
++        }
++    }
++
++    private void Repair(Material material, bool isTrail)
++    {
++        var original = material.shader;
++        var originalName = original != null ? original.name : "none";
++        var properties = original != null ? GetPropertyNames(original) : [];
++
++        // The values have to be read before the shader changes, since they can only be read if the shader has them
++        var mainTexture = MainTextureNames.Where(material.HasProperty).Select(material.GetTexture).FirstOrDefault(t => t != null);
++        var color = material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
++        var colorable = material.HasProperty("_CustomColors") ? material.GetFloat("_CustomColors") > 0
++            : material.HasProperty("_Glow") && material.GetFloat("_Glow") > 0
++              || material.HasProperty("_Bloom") && material.GetFloat("_Bloom") > 0;
++        var transparent = isTrail || material.renderQueue >= (int)RenderQueue.GeometryLast + 1;
++
++        var match = replacements!
++            .Where(r => r.Name == originalName && !originalName.StartsWith("Hidden/"))
++            .OrderByDescending(r => r.Properties.SetEquals(properties))
++            .ThenByDescending(r => r.Properties.Count(properties.Contains))
++            .ThenBy(r => r.Properties.Count)
++            .FirstOrDefault(r => r.Usable);
++
++        if (match != null)
++        {
++            Apply(material, match.Shader!, mainTexture);
++            if (!properties.Contains("_CustomColors") && material.HasProperty("_CustomColors"))
++            {
++                material.SetFloat("_CustomColors", colorable ? 1 : 0);
++            }
++            Plugin.Log.Debug($"Material '{material.name}': using the updated version of '{originalName}'");
++            return;
++        }
++
++        var standIn = FindStandIn(transparent);
++        if (standIn == null)
++        {
++            Plugin.Log.Warn($"Material '{material.name}': no usable replacement for '{originalName}', it may be invisible");
++            return;
++        }
++
++        Apply(material, standIn, mainTexture);
++        SetIfPresent(material, "_Color", color);
++        SetIfPresent(material, "_BaseColor", color);
++        if (!transparent)
++        {
++            // Plain materials without a glow, lit from a fixed direction like most old sabers
++            SetIfPresent(material, "_LightDir", new Color(-1, -1, 0, 1));
++            SetIfPresent(material, "_Ambient", 0.75f);
++            SetIfPresent(material, "_Glow", 0);
++            SetIfPresent(material, "_CustomColors", 0);
++        }
++        Plugin.Log.Info($"Material '{material.name}': '{originalName}' has no usable replacement, using '{standIn.name}' instead");
++    }
++
++    private Shader? FindStandIn(bool transparent)
++    {
++        var fromBundles = (transparent ? TransparentStandIns : OpaqueStandIns)
++            .SelectMany(name => replacements!.Where(r => r.Name == name))
++            .FirstOrDefault(r => r.Usable);
++        if (fromBundles != null) return fromBundles.Shader;
++        if (transparent) return null;
++
++        foreach (var name in GameStandIns)
++        {
++            var shader = Shader.Find(name);
++            if (shader == null) continue;
++            if (!gameShaderResults.TryGetValue(name, out var usable))
++            {
++                gameShaderResults[name] = usable = CheckUsable(shader, name);
++            }
++            if (usable) return shader;
++        }
++
++        return null;
++    }
++
++    private static void Apply(Material material, Shader shader, Texture? mainTexture)
++    {
++        var renderQueue = material.renderQueue;
++        var hadOwnQueue = material.shader != null && renderQueue != material.shader.renderQueue;
++        material.shader = shader;
++        if (hadOwnQueue) material.renderQueue = renderQueue;
++
++        if (mainTexture == null) return;
++        foreach (var name in MainTextureNames)
++        {
++            if (material.HasProperty(name)) material.SetTexture(name, mainTexture);
++        }
++    }
++
++    private static void SetIfPresent(Material material, string name, Color value)
++    {
++        if (material.HasProperty(name)) material.SetColor(name, value);
++    }
++
++    private static void SetIfPresent(Material material, string name, float value)
++    {
++        if (material.HasProperty(name)) material.SetFloat(name, value);
++    }
++
++    private static HashSet<string> GetPropertyNames(Shader shader) =>
++        Enumerable.Range(0, shader.GetPropertyCount()).Select(shader.GetPropertyName).ToHashSet();
++
++    private static bool CheckUsable(Shader? shader, string description)
++    {
++        if (shader == null)
++        {
++            Plugin.Log.Warn($"Shader {description}: could not be loaded");
++            return false;
++        }
++
++        var lightModes = Enumerable.Range(0, shader.passCount)
++            .Select(pass => shader.FindPassTagValue(pass, LightModeTag).name ?? "")
++            .ToArray();
++        var drawn = lightModes.Any(DrawnLightModes.Contains);
++        var stereo = shader.keywordSpace.FindKeyword(InstancedStereoKeyword).isValid;
++        var draws = drawn && shader.isSupported && DrawTest(shader);
++        Plugin.Log.Info($"Shader {description}: supported {shader.isSupported}, passes [{string.Join(", ", lightModes)}], "
++                        + $"instanced stereo {stereo}, draw test {(draws ? "ok" : "failed")}");
++        return draws && stereo;
++    }
++
++    /// <summary>
++    /// Draws a quad on a background with an unusual color, and checks whether the picture changed.
++    /// This does not cover the VR rendering itself.
++    /// </summary>
++    private static bool DrawTest(Shader shader)
++    {
++        const int size = 8;
++        var background = new Color(0.25f, 0.5f, 0.125f, 0.5f);
++        var previous = RenderTexture.active;
++        var target = RenderTexture.GetTemporary(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
++        var picture = new Texture2D(size, size, TextureFormat.RGBA32, false, true);
++        var material = new Material(shader);
++        var mesh = new Mesh();
++        var commands = new CommandBuffer { name = "SabersCore draw test" };
++
++        try
++        {
++            // Both windings, so that it is visible from either side
++            mesh.vertices = [new(-1, -1, 0), new(-1, 1, 0), new(1, 1, 0), new(1, -1, 0)];
++            mesh.uv = [new(0, 0), new(0, 1), new(1, 1), new(1, 0)];
++            mesh.normals = [Vector3.back, Vector3.back, Vector3.back, Vector3.back];
++            mesh.colors = [Color.white, Color.white, Color.white, Color.white];
++            mesh.triangles = [0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0];
++
++            SetIfPresent(material, "_Color", new Color(1, 0, 1, 1));
++            SetIfPresent(material, "_BaseColor", new Color(1, 0, 1, 1));
++            SetIfPresent(material, "_Ambient", 1);
++
++            commands.SetRenderTarget(target);
++            commands.ClearRenderTarget(true, true, background);
++            commands.SetViewProjectionMatrices(
++                Matrix4x4.TRS(new Vector3(0, 0, -5), Quaternion.identity, Vector3.one),
++                Matrix4x4.Ortho(-1, 1, -1, 1, 0.1f, 10));
++            for (int pass = 0; pass < material.passCount; pass++)
++            {
++                if (DrawnLightModes.Contains(shader.FindPassTagValue(pass, LightModeTag).name ?? ""))
++                {
++                    commands.DrawMesh(mesh, Matrix4x4.identity, material, 0, pass);
++                }
++            }
++            Graphics.ExecuteCommandBuffer(commands);
++
++            RenderTexture.active = target;
++            picture.ReadPixels(new Rect(0, 0, size, size), 0, 0);
++            var pixel = picture.GetPixel(size / 2, size / 2);
++            return Mathf.Abs(pixel.r - background.r) + Mathf.Abs(pixel.g - background.g)
++                + Mathf.Abs(pixel.b - background.b) + Mathf.Abs(pixel.a - background.a) > 0.05f;
++        }
++        finally
++        {
++            RenderTexture.active = previous;
++            RenderTexture.ReleaseTemporary(target);
++            commands.Release();
++            Object.Destroy(picture);
++            Object.Destroy(material);
++            Object.Destroy(mesh);
++        }
++    }
++
++    private static List<Replacement> LoadReplacements()
++    {
++        var loaded = new List<Replacement>();
++        var directory = new DirectoryInfo(Path.Combine(UnityGame.UserDataPath, "AssetBundleLoadingTools", "ShaderBundles"));
++        if (!directory.Exists)
++        {
++            Plugin.Log.Warn($"Old sabers may be invisible, because there are no replacement shaders in {directory.FullName}");
++            return loaded;
++        }
++
++        // main contains the shaders made for sabers, so it comes first
++        foreach (var file in directory.GetFiles("*.shaderbundle").OrderBy(f => f.Name != "main.shaderbundle").ThenBy(f => f.Name))
++        {
++            try
++            {
++                loaded.AddRange(LoadReplacements(file));
++            }
++            catch (Exception ex)
++            {
++                Plugin.Log.Error($"Could not load {file.Name}\n{ex}");
++            }
++        }
++
++        Plugin.Log.Info($"Loaded {loaded.Count} replacement shaders for old sabers");
++        return loaded;
++    }
++
++    private static List<Replacement> LoadReplacements(FileInfo file)
++    {
++        using var archive = new ZipArchive(file.OpenRead(), ZipArchiveMode.Read);
++        var manifestEntry = archive.GetEntry("manifest.json");
++        var bundleEntry = archive.GetEntry("shaders.asset");
++        if (manifestEntry == null || bundleEntry == null) return [];
++
++        using var manifestReader = new JsonTextReader(new StreamReader(manifestEntry.Open()));
++        var entries = JObject.Load(manifestReader)["ManifestEntries"] as JArray ?? [];
++
++        using var bundleStream = bundleEntry.Open();
++        using var memoryStream = new MemoryStream();
++        bundleStream.CopyTo(memoryStream);
++        var bundle = AssetBundle.LoadFromMemory(memoryStream.ToArray());
++        if (bundle == null)
++        {
++            Plugin.Log.Warn($"The game could not load the shaders in {file.Name}");
++            return [];
++        }
++
++        return entries
++            .Select(entry => new Replacement(
++                (string?)entry["ShaderInfo"]?["Name"] ?? "",
++                (entry["ShaderInfo"]?["Properties"] ?? new JArray()).Select(p => (string?)p["Name"] ?? "").ToHashSet(),
++                bundle,
++                (string?)entry["BundlePath"] ?? ""))
++            .ToList();
++    }
++}
+diff --git a/SabersCore/Services/SaberFileManager.cs b/SabersCore/Services/SaberFileManager.cs
+index 572bf4d..b828d5c 100644
+--- a/SabersCore/Services/SaberFileManager.cs
++++ b/SabersCore/Services/SaberFileManager.cs
+@@ -76,10 +76,8 @@ internal class SaberFileManager : ISaberFileManager
+     }
+     
+     private static string[] SaberFileTypes => [
+-        // todo: enable legacy file types after implementing shader patches
+-        // "saber",
+-        // "whacker",
+-        "saber2"
++        "saber2",
++        "saber" // LegacyShaderRepair makes these work. Whackers would need the same treatment
+     ];
+ 
+     private IEnumerable<FileInfo> EnumerateSaberFiles() =>

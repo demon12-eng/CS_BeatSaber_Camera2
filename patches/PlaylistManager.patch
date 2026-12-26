@@ -1,0 +1,96 @@
+Source: https://github.com/BeatSaber-Latest-Modpack/PlaylistManager
+Commit: 3c1ff3b86ada968fce1ca80f60ba67ef775e6c9f
+
+diff --git a/PlaylistManager/HarmonyPatches/AnnotatedBeatmapLevelCollectionCell_RefreshAvailabilityAsync.cs b/PlaylistManager/HarmonyPatches/AnnotatedBeatmapLevelCollectionCell_RefreshAvailabilityAsync.cs
+deleted file mode 100644
+index 0ae0e24..0000000
+--- a/PlaylistManager/HarmonyPatches/AnnotatedBeatmapLevelCollectionCell_RefreshAvailabilityAsync.cs
++++ /dev/null
+@@ -1,37 +0,0 @@
+-﻿using BeatSaberPlaylistsLib.Types;
+-using HarmonyLib;
+-using PlaylistManager.Configuration;
+-using PlaylistManager.Types;
+-using PlaylistManager.Utilities;
+-
+-/*
+- * This patch removes the download icon for empty beatmaplevelcollections
+- * Introduced since 1.18.0
+- */
+-
+-namespace PlaylistManager.HarmonyPatches
+-{
+-    [HarmonyPatch(typeof(AnnotatedBeatmapLevelCollectionCell), nameof(AnnotatedBeatmapLevelCollectionCell.RefreshAvailabilityAsync))]
+-    internal class AnnotatedBeatmapLevelCollectionCell_RefreshAvailabilityAsync
+-    {
+-        private static bool Prefix(AnnotatedBeatmapLevelCollectionCell __instance)
+-        {
+-            if (__instance._beatmapLevelPack is not FolderLevelPack)
+-            {
+-                return true;
+-            }
+-
+-            __instance.CancelAsyncOperations();
+-            __instance.SetDownloadIconVisible(false);
+-            return false;
+-        }
+-
+-        private static void Postfix(AnnotatedBeatmapLevelCollectionCell __instance)
+-        {
+-            if (__instance._beatmapLevelPack is PlaylistLevelPack playlistLevelPack)
+-            {
+-                __instance.SetDownloadIconVisible(PluginConfig.Instance.ShowDownloadIcon && PlaylistLibUtils.GetMissingSongs(playlistLevelPack.playlist).Count > 0);
+-            }
+-        }
+-    }
+-}
+diff --git a/PlaylistManager/HarmonyPatches/LevelFilteringNavigationController_ShowPacksInChildController.cs b/PlaylistManager/HarmonyPatches/LevelFilteringNavigationController_ShowPacksInChildController.cs
+deleted file mode 100644
+index 2409696..0000000
+--- a/PlaylistManager/HarmonyPatches/LevelFilteringNavigationController_ShowPacksInChildController.cs
++++ /dev/null
+@@ -1,23 +0,0 @@
+-﻿using System.Collections.Generic;
+-using System.Linq;
+-using HarmonyLib;
+-using PlaylistManager.Configuration;
+-using PlaylistManager.Utilities;
+-
+-namespace PlaylistManager.HarmonyPatches
+-{
+-    [HarmonyPatch(typeof(LevelFilteringNavigationController), nameof(LevelFilteringNavigationController.ShowPacksInSecondChildController))]
+-    public class LevelFilteringNavigationController_ShowPacksInChildController
+-    {
+-        internal static void Prefix(LevelFilteringNavigationController __instance, ref IReadOnlyList<BeatmapLevelPack> beatmapLevelPacks)
+-        {
+-            // FolderNavigationPatches owns this list while folders are enabled. Preserve the
+-            // legacy flat view only when the user explicitly disables folder navigation.
+-            if (PluginConfig.Instance.FoldersDisabled
+-                && __instance._selectLevelCategoryViewController.selectedLevelCategory == SelectLevelCategoryViewController.LevelCategory.CustomSongs)
+-            {
+-                beatmapLevelPacks = beatmapLevelPacks.ToArray().AddRangeToArray(PlaylistLibUtils.TryGetAllPlaylistsAsLevelPacks());
+-            }
+-        }
+-    }
+-}
+diff --git a/PlaylistManager/HarmonyPatches/LevelFilteringNavigationController_UpdateSecondChildControllerContent.cs b/PlaylistManager/HarmonyPatches/LevelFilteringNavigationController_UpdateSecondChildControllerContent.cs
+deleted file mode 100644
+index e577652..0000000
+--- a/PlaylistManager/HarmonyPatches/LevelFilteringNavigationController_UpdateSecondChildControllerContent.cs
++++ /dev/null
+@@ -1,15 +0,0 @@
+-﻿using HarmonyLib;
+-using System;
+-
+-namespace PlaylistManager.HarmonyPatches
+-{
+-    [HarmonyPatch(typeof(LevelFilteringNavigationController), nameof(LevelFilteringNavigationController.UpdateSecondChildControllerContent))]
+-    public class LevelFilteringNavigationController_UpdateSecondChildControllerContent
+-    {
+-        internal static event Action SecondChildControllerUpdatedEvent;
+-        internal static void Postfix()
+-        {
+-            SecondChildControllerUpdatedEvent?.Invoke();
+-        }
+-    }
+-}

@@ -1,0 +1,137 @@
+Source: https://github.com/qe201020335/SongPlayHistory
+Commit: daaef0aa4e9f2b6e261c8ae6145731236c3990b2
+
+diff --git a/SongPlayHistory/Model/LevelMapKey.cs b/SongPlayHistory/Model/LevelMapKey.cs
+index cd562b6..e2a69bc 100644
+--- a/SongPlayHistory/Model/LevelMapKey.cs
++++ b/SongPlayHistory/Model/LevelMapKey.cs
+@@ -22,7 +22,7 @@ namespace SongPlayHistory.Model
+         }
+ 
+         public LevelMapKey(BeatmapKey beatmap)
+-            : this(beatmap.levelId, beatmap.beatmapCharacteristic.serializedName, beatmap.difficulty)
++            : this(beatmap.levelId, beatmap.characteristic.SerializedName(), beatmap.difficulty)
+         {
+         }
+ 
+diff --git a/SongPlayHistory/SongPlayData/RecordsManager.cs b/SongPlayHistory/SongPlayData/RecordsManager.cs
+index d8a5a83..d5adc48 100644
+--- a/SongPlayHistory/SongPlayData/RecordsManager.cs
++++ b/SongPlayHistory/SongPlayData/RecordsManager.cs
+@@ -118,7 +118,7 @@ namespace SongPlayHistory.SongPlayData
+                 return;
+             }
+             
+-            if (result.multipliedScore <= 0)
++            if (result.score.multiplied <= 0)
+             {
+                 _logger.Warn("Record ignored, score is 0.");
+                 return;
+@@ -176,9 +176,9 @@ namespace SongPlayHistory.SongPlayData
+                 record = new Record
+                 {
+                     Date = time,
+-                    ModifiedScore = result.modifiedScore,
+-                    RawScore = result.multipliedScore,
+-                    LastNote = cleared ? -1 : result.goodCutsCount + result.badCutsCount + result.missedCount,
++                    ModifiedScore = result.score.modified,
++                    RawScore = result.score.multiplied,
++                    LastNote = cleared ? -1 : result.goodCutsCount + result.badCutsCount + result.missedCutsCount,
+                     Params = param,
+                     MaxRawScore = cleared ? null : failRecord?.MaxRawScore
+                 };
+@@ -193,7 +193,7 @@ namespace SongPlayHistory.SongPlayData
+             // Save to a file. We do this synchronously because the overhead is small. (400 ms / 15 MB, 60 ms / 1 MB)
+             SaveRecordsToFile();
+ 
+-            _logger.Info($"Saved a new record ({result.modifiedScore}).");
++            _logger.Info($"Saved a new record ({result.score.modified}).");
+         }
+ 
+         private void SaveRecordsToFile()
+diff --git a/SongPlayHistory/SongPlayData/ScoringCacheManager.cs b/SongPlayHistory/SongPlayData/ScoringCacheManager.cs
+index 1cc873e..f585646 100644
+--- a/SongPlayHistory/SongPlayData/ScoringCacheManager.cs
++++ b/SongPlayHistory/SongPlayData/ScoringCacheManager.cs
+@@ -197,8 +197,7 @@ internal class ScoringCacheManager: IScoringCacheManager
+                 null,
+                 dataVersion,
+                 null,
+-                null,
+-                false);
++                null);
+ 
+         cancellationToken.ThrowIfCancellationRequested();
+         
+@@ -226,7 +225,7 @@ internal class ScoringCacheManager: IScoringCacheManager
+ 
+ #if DEBUG
+         var timeSpan = DateTime.Now - startTime;
+-        _logger.Info($"Took {timeSpan.TotalSeconds:F3} sec to load scoring data for {beatmapLevel.songName} ({beatmapKey.beatmapCharacteristic.compoundIdPartName}{beatmapKey.difficulty.SerializedName()})");
++        _logger.Info($"Took {timeSpan.TotalSeconds:F3} sec to load scoring data for {beatmapLevel.songName} ({beatmapKey.characteristic.CompoundIdPartName()}{beatmapKey.difficulty.SerializedName()})");
+ #endif
+         
+         cancellationToken.ThrowIfCancellationRequested();
+diff --git a/SongPlayHistory/SongPlayTracking/SongPlayTracker.cs b/SongPlayHistory/SongPlayTracking/SongPlayTracker.cs
+index 2876357..d2aae01 100644
+--- a/SongPlayHistory/SongPlayTracking/SongPlayTracker.cs
++++ b/SongPlayHistory/SongPlayTracking/SongPlayTracker.cs
+@@ -32,7 +32,7 @@ internal class SongPlayTracker : IInitializable, IDisposable
+ 
+     // This type is actually binded in PCInit so it will never be null
+     [InjectOptional]
+-    private readonly StandardLevelScenesTransitionSetupDataSO? _standardTransitionData = null;
++    private readonly StandardLevelScenesTransitionSetupData? _standardTransitionData = null;
+ 
+     // Use this instead of MultiplayerLevelScenesTransitionSetupDataSO to trigger result gathering
+     // as soon as the player fail and/or becomes inactive, instead of waiting for return to lobby.
+@@ -79,16 +79,16 @@ internal class SongPlayTracker : IInitializable, IDisposable
+         }
+     }
+ 
+-    private void OnStandardLevelDidFinish(StandardLevelScenesTransitionSetupDataSO? data, LevelCompletionResults? results)
++    private void OnStandardLevelDidFinish(StandardLevelScenesTransitionSetupData? data, LevelCompletionResults? results)
+     {
+         _logger.Trace("Standard level finished");
+         if (data == null)
+         {
+-            _logger.Warn("StandardLevelScenesTransitionSetupDataSO is null.");
++            _logger.Warn("StandardLevelScenesTransitionSetupData is null.");
+             return;
+         }
+ 
+-        HandleLevelFinished(results, false, data.gameMode?.Equals("Party", StringComparison.OrdinalIgnoreCase) == true);
++        HandleLevelFinished(results, false, data.gameMode == GameMode.Party);
+     }
+ 
+     private void OnMultiplayerLevelDidFinish(MultiplayerLevelCompletionResults? results)
+diff --git a/SongPlayHistory/UI/SPHUI.cs b/SongPlayHistory/UI/SPHUI.cs
+index ebfe249..e6c60bf 100644
+--- a/SongPlayHistory/UI/SPHUI.cs
++++ b/SongPlayHistory/UI/SPHUI.cs
+@@ -161,7 +161,7 @@ namespace SongPlayHistory.UI
+         {
+             if (beatmap == null) return;
+             _logger.Info("Updating SPH UI");
+-            _logger.Debug($"{beatmap.songName} {beatmapKey.beatmapCharacteristic.serializedName} {beatmapKey.difficulty}");
++            _logger.Debug($"{beatmap.songName} {beatmapKey.characteristic.SerializedName()} {beatmapKey.difficulty}");
+ 
+             var records = _recordsManager.GetRecords(beatmapKey);
+             SetStats(beatmapKey, records.Count);
+diff --git a/SongPlayHistory/manifest.json b/SongPlayHistory/manifest.json
+index d550f50..df8f5ed 100644
+--- a/SongPlayHistory/manifest.json
++++ b/SongPlayHistory/manifest.json
+@@ -3,9 +3,9 @@
+   "id": "SongPlayHistory",
+   "name": "SongPlayHistory",
+   "author": "qe201020335",
+-  "version": "2.3.0",
+-  "description": "A score and vote tracker with simple in-game UI.",
+-  "gameVersion": "1.41.1",
++  "version": "2.3.0+port.1",
++  "description": "[Unofficial local port to 1.47.0] A score and vote tracker with simple in-game UI.",
++  "gameVersion": "1.47.0",
+   "loadAfter": [
+     "BeatLeader",
+     "BeatSaverVoting",

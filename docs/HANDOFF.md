@@ -78,7 +78,10 @@ This downloads the new reference assemblies, builds the mod and lists everything
 - The game writes VR Resolution and Anti Aliasing to the shared URP asset, so they affect every camera. `DesktopRenderScale` undoes that for ours.
 - `CompatCheck` confuses nested classes with the same name in different namespaces, such as the `ObstacleConverter` classes. This gave three false alarms for CustomJSONData. Our own mod is not affected.
 - Known harmless log messages on 1.47.0: LeaderboardCore cannot patch `PanelView_SetIsLoaded`, because ScoreSaber 3.5.7 changed that part. Counters+ warns about a missing Heck, which is optional.
-- CustomSabersLite only reads `.saber2` files since 1.44.2. The owner's `.saber` files do not work and no converter is known. New sabers are made with qqrz997/CustomAssetProject in Unity 6000.3.19f1.
+- CustomSabersLite (through SabersCore) only reads `.saber2` files since 1.44.2, because the shaders in `.saber` files do not support the new rendering. Our SabersCore 1.1.2+own.1 (`patches\SabersCore.patch`) turns `.saber` back on and swaps the shaders for those in `UserData\AssetBundleLoadingTools\ShaderBundles`, which AssetBundleLoadingTools downloaded on older versions. Those files are needed, so keep them. It logs a draw test per shader. Queued on the PC through `IPA\Pending` on 2026-12-25, not seen in the game yet. The owner cares about the Mechanica and Ninja sabers.
+- Files in `IPA\Pending` are installed at the next start, so updates can be queued while the game runs.
+- ParticleOverdrive logs `Do not create your own module instances` in every song when Tweaks55 turns off cut particles. Harmless.
+- Chroma maps lack parts of their environment while `Disable Environment Enhancements` is on in the Chroma settings. The owner had it on in 1.40.8.
 - JDFixer, Chroma and Heck settings and all playlists were copied from the 1.40.8 instance. 1.47.0 has about 780 fewer custom songs, so some playlist entries may be missing.
 
 ## First test of Camera2
@@ -107,7 +110,7 @@ Decided by the owner on 2026-12-25. The main work starts once the 1.47 testing i
 ## Next steps
 
 1. Run the tests above in the game.
-2. The launch at 19:27 on 2026-12-25 froze in the song menu. Both causes (see Pitfalls) are fixed but not tested in the game. Launch again and read the log. Chroma and NoodleExtensions were replaced with corrected builds before the first launch. The owner approved our own BeatLeader build, because the latest official one (0.10.666) is for 1.45. It is unknown whether the server accepts its scores. Replace it once an official 1.47 build exists; to remove it, delete `Plugins\BeatLeader.dll`.
+2. The song menu freeze is fixed, and custom levels, Chroma and the camera work (confirmed by the owner on 2026-12-25). Next: check the old sabers and read the SabersCore lines in the log. Chroma and NoodleExtensions were replaced with corrected builds before the first launch. The owner approved our own BeatLeader build, because the latest official one (0.10.666) is for 1.45. It is unknown whether the server accepts its scores. Replace it once an official 1.47 build exists; to remove it, delete `Plugins\BeatLeader.dll`.
 3. Create the GitHub fork (needs `gh auth login`), then consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
 
 Paths and access details for the owner's computers are in `LOCAL.md` in the repository root, which git ignores.

@@ -1,0 +1,1140 @@
+Source: https://github.com/BeatSaber-Latest-Modpack/beatleader-mod
+Commit: 39bfd68579bffdebc7639370eeb466bcd9a0d660
+
+diff --git a/Source/0_Harmony/InstallersPatches/LevelDataEnhancerPatch.cs b/Source/0_Harmony/InstallersPatches/LevelDataEnhancerPatch.cs
+index a259b71..2c8275b 100644
+--- a/Source/0_Harmony/InstallersPatches/LevelDataEnhancerPatch.cs
++++ b/Source/0_Harmony/InstallersPatches/LevelDataEnhancerPatch.cs
+@@ -1,4 +1,4 @@
+-﻿using BeatLeader.Core.Managers.ReplayEnhancer;
++using BeatLeader.Core.Managers.ReplayEnhancer;
+ using HarmonyLib;
+ using System.Linq;
+ using System.Reflection;
+@@ -9,7 +9,6 @@ namespace BeatLeader
+ 
+     class LevelDataEnhancerPatch {
+         public static void Postfix(
+-        string gameMode,
+         ref BeatmapKey beatmapKey,
+         BeatmapLevel beatmapLevel,
+         OverrideEnvironmentSettings? overrideEnvironmentSettings,
+diff --git a/Source/0_Harmony/InstallersPatches/MultiplayerLevelDataEnhancerPatch.cs b/Source/0_Harmony/InstallersPatches/MultiplayerLevelDataEnhancerPatch.cs
+index e3a135a..d7593d9 100644
+--- a/Source/0_Harmony/InstallersPatches/MultiplayerLevelDataEnhancerPatch.cs
++++ b/Source/0_Harmony/InstallersPatches/MultiplayerLevelDataEnhancerPatch.cs
+@@ -1,11 +1,11 @@
+-﻿using BeatLeader.Core.Managers.ReplayEnhancer;
++using BeatLeader.Core.Managers.ReplayEnhancer;
+ using HarmonyLib;
+ 
+ namespace BeatLeader {
+     [HarmonyPatch(typeof(MultiplayerLevelScenesTransitionSetupData), nameof(MultiplayerLevelScenesTransitionSetupData.Init))]
+     class MultiplayerLevelDataEnhancerPatch
+     {
+-        static void Postfix(MultiplayerLevelScenesTransitionSetupData __instance, string gameMode, in BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, IBeatmapLevelData beatmapLevelData, ColorScheme overrideColorScheme, GameplayModifiers gameplayModifiers, PlayerSpecificSettings playerSpecificSettings, AudioClipAsyncLoader audioClipAsyncLoader, BeatmapDataLoader beatmapDataLoader)
++        static void Postfix(MultiplayerLevelScenesTransitionSetupData __instance, in BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, IBeatmapLevelData beatmapLevelData, ColorScheme overrideColorScheme, GameplayModifiers gameplayModifiers, PlayerSpecificSettings playerSpecificSettings, AudioClipAsyncLoader audioClipAsyncLoader, BeatmapDataLoader beatmapDataLoader)
+         {
+             Plugin.Log.Debug("MultiplayerLevelDataEnhancerPatch.postfix");
+             MapEnhancer.beatmapKey = beatmapKey;
+diff --git a/Source/0_Harmony/ModifiersPatches/GameplayModifiersPanelPatch.cs b/Source/0_Harmony/ModifiersPatches/GameplayModifiersPanelPatch.cs
+index dda5bc9..adaed42 100644
+--- a/Source/0_Harmony/ModifiersPatches/GameplayModifiersPanelPatch.cs
++++ b/Source/0_Harmony/ModifiersPatches/GameplayModifiersPanelPatch.cs
+@@ -7,7 +7,6 @@ using JetBrains.Annotations;
+ using BGLib.Polyglot;
+ using TMPro;
+ using UnityEngine;
+-using ModifiersCore;
+ 
+ namespace BeatLeader {
+     [HarmonyPatch(typeof(GameplayModifiersPanelController), "RefreshTotalMultiplierAndRankUI")]
+@@ -16,8 +15,8 @@ namespace BeatLeader {
+ 
+         public static bool isPatchRequired = false;
+         public static bool hasModifiers = false;
+-        public static Dictionary<string, float>? ModifiersMap;
+-        public static Dictionary<string, float>? ModifiersRating;
++        public static ModifiersMap ModifiersMap;
++        public static ModifiersRating? ModifiersRating;
+         
+         [UsedImplicitly]
+         private static void Postfix(
+@@ -29,8 +28,6 @@ namespace BeatLeader {
+             TextMeshProUGUI ____totalMultiplierValueText,
+             TextMeshProUGUI ____maxRankValueText
+         ) {
+-            DataManager.LeaderboardContextSwitcher.HandleModifiersChanged(____gameplayModifiers);
+-
+             if (!isPatchRequired || !hasModifiers) return;
+             
+             List<GameplayModifierParamsSO> modifierParams = ____gameplayModifiersModel.CreateModifierParamsList(____gameplayModifiers);
+@@ -39,19 +36,8 @@ namespace BeatLeader {
+             foreach (var param in modifierParams) {
+                 if (param.multiplierConditionallyValid) continue; // for now only NoFail being ignored
+ 
+-                if (!ModifierUtils.TryGetBaseModifierIdBySerializedName(param.modifierNameLocalizationKey, out var key)) {
+-                    key = param.modifierNameLocalizationKey;
+-                }
+-    
+-                if (ModifiersMap != null && ModifiersMap.ContainsKey(key.ToLower())) {
+-                    totalMultiplier += ModifiersMap[key.ToLower()];
+-                }
+-            }
+-
+-            foreach (var modifier in ModifiersManager.CustomModifiers) {
+-                if (ModifiersManager.GetModifierState(modifier.Id)) {
+-                    totalMultiplier += ModifiersMap.GetMultiplier(modifier);
+-                }
++                var key = ModifiersUtils.ToNameCode(param.modifierNameLocalizationKey);
++                totalMultiplier += ModifiersMap.GetMultiplier(key);
+             }
+ 
+             if (totalMultiplier < 0) totalMultiplier = 0; // thanks Beat Games for Zen mode -1000%
+diff --git a/Source/0_Harmony/ModifiersPatches/GameplayModifiersPatch.cs b/Source/0_Harmony/ModifiersPatches/GameplayModifiersPatch.cs
+deleted file mode 100644
+index ff634cb..0000000
+--- a/Source/0_Harmony/ModifiersPatches/GameplayModifiersPatch.cs
++++ /dev/null
+@@ -1,54 +0,0 @@
+-﻿using HarmonyLib;
+-using JetBrains.Annotations;
+-using UnityEngine;
+-
+-namespace BeatLeader {
+-    [HarmonyPatch(typeof(GameplayCoreInstaller), "InstallBindings")]
+-    internal static class GameplayCoreInstallerPatch {
+-        internal static GameplayCoreInstaller? instance;
+-
+-        [UsedImplicitly]
+-        private static void Prefix(GameplayCoreInstaller __instance) {
+-            instance = __instance;
+-        }
+-    }
+-
+-    [HarmonyPatch(typeof(GameplayModifiers), "get_songSpeedMul")]
+-    internal static class GameplayModifiersPatch {
+-        internal static void Postfix(GameplayModifiers __instance, ref float __result) {
+-            if (__instance != GameplayCoreInstallerPatch.instance?._sceneSetupData.gameplayModifiers) return;
+-
+-            var speed = SpeedModifiers.SongSpeed();
+-            if (speed == 1f) return;
+-            __result = speed;
+-        }
+-    }
+-
+-    [HarmonyPatch(typeof(VariableMovementDataProvider), nameof(VariableMovementDataProvider.Init))]
+-    [HarmonyBefore(new string[] { "com.zephyr.BeatSaber.JDFixer" })]
+-    internal class NJSPatch
+-    {
+-        [UsedImplicitly]
+-        internal static void Prefix(ref float noteJumpMovementSpeed, ref float minRelativeNoteJumpSpeed)
+-        {
+-            var multiplier = SpeedModifiers.NoteJumpSpeedMultiplier();
+-            if (multiplier == 1f) return;
+-            noteJumpMovementSpeed *= multiplier;
+-            minRelativeNoteJumpSpeed *= multiplier;
+-        }
+-    }
+-
+-    [HarmonyPatch(typeof(VariableMovementDataProvider), "HandleNoteJumpMovementSpeedEvent")]
+-    internal class NJSEventPatch
+-    {
+-        [UsedImplicitly]
+-        internal static void Postfix(VariableMovementDataProvider __instance)
+-        {
+-            var multiplier = SpeedModifiers.NoteJumpSpeedMultiplier();
+-            if (multiplier == 1f) return;
+-            ref var interpolation = ref __instance._relativeNoteJumpSpeedInterpolation;
+-            interpolation._fromValue *= multiplier;
+-            interpolation._toValue *= multiplier;
+-        }
+-    }
+-}
+diff --git a/Source/1_Config/ConfigFileData.cs b/Source/1_Config/ConfigFileData.cs
+index 90329f6..c63c157 100644
+--- a/Source/1_Config/ConfigFileData.cs
++++ b/Source/1_Config/ConfigFileData.cs
+@@ -74,7 +74,6 @@ namespace BeatLeader {
+         public LeaderboardDisplaySettings LeaderboardDisplaySettings = ConfigDefaults.LeaderboardDisplaySettings;
+         public ScoreRowCellType LeaderboardTableMask = ConfigDefaults.LeaderboardTableMask;
+         public int ScoresContext = ConfigDefaults.ScoresContext;
+-        public int? ManualScoresContext = null;
+         public bool ExperienceBarEnabled = true;
+ 
+         // Hub
+diff --git a/Source/2_Core/Installers/OnAppInitInstaller.cs b/Source/2_Core/Installers/OnAppInitInstaller.cs
+index 3c08b22..7d922c7 100644
+--- a/Source/2_Core/Installers/OnAppInitInstaller.cs
++++ b/Source/2_Core/Installers/OnAppInitInstaller.cs
+@@ -3,7 +3,6 @@ using BeatLeader.DataManager;
+ using BeatLeader.Utils;
+ using JetBrains.Annotations;
+ using OculusStudios.Platform.Core;
+-using System;
+ using System.Runtime.InteropServices;
+ using Zenject;
+ 
+@@ -29,14 +28,11 @@ namespace BeatLeader.Installers {
+                 OpenXRAcquirer.Init(_vrPlatformHelper.IsOpenXR());
+             }
+ 
+-            AddCustomModifiers();
+-
+             Container.BindInterfacesAndSelfTo<LeaderboardManager>().FromNewComponentOnNewGameObject().AsSingle().NonLazy();
+             Container.BindInterfacesAndSelfTo<PlaylistsManager>().FromNewComponentOnNewGameObject().AsSingle().NonLazy();
+ 
+             MapTypesManager.Initialize();
+             LeaderboardContextsManager.Initialize();
+-            LeaderboardContextSwitcher.Initialize();
+             PrestigeLevelsManager.Initialize();
+ 
+             Container.BindInterfacesAndSelfTo<ProfileManager>().AsSingle();
+@@ -44,17 +40,5 @@ namespace BeatLeader.Installers {
+             Container.BindInterfacesAndSelfTo<VotingManager>().AsSingle();
+             Container.BindInterfacesAndSelfTo<ModVersionChecker>().AsSingle();
+         }
+-
+-        private static void AddCustomModifiers() {
+-            var modifiers = new[] { SpeedModifiers.BFS, SpeedModifiers.BSF, GolfModifier.GOLF };
+-            foreach (var modifier in modifiers) {
+-                if (ModifiersCore.ModifiersManager.HasModifierWithId(modifier.Id)) continue;
+-                try {
+-                    ModifiersCore.ModifiersManager.AddModifier(modifier);
+-                } catch (Exception ex) {
+-                    Plugin.Log.Error($"Failed to add the {modifier.Id} modifier: {ex.Message}");
+-                }
+-            }
+-        }
+     }
+ }
+\ No newline at end of file
+diff --git a/Source/2_Core/Installers/OnGameplayCoreInstaller.cs b/Source/2_Core/Installers/OnGameplayCoreInstaller.cs
+index 32e34de..df6449f 100644
+--- a/Source/2_Core/Installers/OnGameplayCoreInstaller.cs
++++ b/Source/2_Core/Installers/OnGameplayCoreInstaller.cs
+@@ -19,20 +19,13 @@ using BeatLeader.Models.AbstractReplay;
+ using BeatLeader.UI.Replayer;
+ using BeatLeader.UI.Replayer.Desktop;
+ using IPA.Loader;
+-using ModifiersCore;
+ 
+ namespace BeatLeader.Installers {
+     public class OnGameplayCoreInstaller : Installer<OnGameplayCoreInstaller> {
+-        private static Ticket? _speedSubmissionTicket;
+         public override void InstallBindings() {
+             Plugin.Log.Debug("OnGameplayCoreInstaller");
+             if (ReplayerLauncher.IsStartedAsReplay) InitReplayer();
+             else InitRecorder();
+-
+-            ScoreUtil.SiraSubmissionService = Container.Resolve<Submission>();
+-            if (ModifiersManager.GetModifierState(SpeedModifiers.BSF.Id) || ModifiersManager.GetModifierState(SpeedModifiers.BFS.Id)) {
+-                _speedSubmissionTicket = ScoreUtil.SiraSubmissionService?.DisableScoreSubmission(ScoreUtil.SpeedTicketSource, ScoreUtil.SpeedTicketReason);
+-            }
+         }
+ 
+         #region Recorder
+@@ -173,10 +166,6 @@ namespace BeatLeader.Installers {
+                 Container.Resolve<Submission>()?.Remove(_submissionTicket);
+                 _submissionTicket = null;
+             }
+-            if (_speedSubmissionTicket != null) {
+-                Container.Resolve<Submission>()?.Remove(_speedSubmissionTicket);
+-                _speedSubmissionTicket = null;
+-            }
+         }
+ 
+         #endregion
+diff --git a/Source/2_Core/Managers/DataManager/LeaderboardContextSwitcher.cs b/Source/2_Core/Managers/DataManager/LeaderboardContextSwitcher.cs
+deleted file mode 100644
+index e18411a..0000000
+--- a/Source/2_Core/Managers/DataManager/LeaderboardContextSwitcher.cs
++++ /dev/null
+@@ -1,71 +0,0 @@
+-using System;
+-using System.Linq;
+-using BeatLeader.Models;
+-
+-namespace BeatLeader.DataManager {
+-    public static class LeaderboardContextSwitcher {
+-        private static bool _initialized;
+-        private static string? _modifiersContextKey;
+-        private static bool _switching;
+-
+-        public static void Initialize() {
+-            PluginConfig.ScoresContextChangedEvent -= HandleScoresContextChanged;
+-            PluginConfig.ScoresContextChangedEvent += HandleScoresContextChanged;
+-        }
+-
+-        public static void HandleModifiersChanged(GameplayModifiers modifiers) {
+-            var key = GetContextKey(modifiers);
+-            if (_initialized && key == _modifiersContextKey) return;
+-            var keepSessionStartContext = !_initialized && ConfigFileData.Instance.ManualScoresContext == null;
+-            _initialized = true;
+-            _modifiersContextKey = key;
+-            if (!keepSessionStartContext) SwitchTo(key);
+-        }
+-
+-        private static string? GetContextKey(GameplayModifiers modifiers) {
+-            if (IsEnabled(GolfModifier.Id)) return "golf";
+-            if (IsEnabled(SpeedModifiers.BSF.Id)) return "bsf";
+-            if (IsEnabled(SpeedModifiers.BFS.Id)) return "bfs";
+-            return modifiers.songSpeed switch {
+-                GameplayModifiers.SongSpeed.Slower => "ss",
+-                GameplayModifiers.SongSpeed.Faster => "fs",
+-                GameplayModifiers.SongSpeed.SuperFast => "sf",
+-                _ => null
+-            };
+-        }
+-
+-        private static bool IsEnabled(string id) {
+-            return ModifiersCore.ModifiersManager.HasModifierWithId(id) && ModifiersCore.ModifiersManager.GetModifierState(id);
+-        }
+-
+-        private static void SwitchTo(string? key) {
+-            var config = ConfigFileData.Instance;
+-            if (key == null) {
+-                if (config.ManualScoresContext is not { } manualContext) return;
+-                config.ManualScoresContext = null;
+-                SetScoresContext(manualContext);
+-                return;
+-            }
+-            var context = ScoresContexts.AllContexts.FirstOrDefault(x => x.Key == key);
+-            if (context == null) return;
+-            config.ManualScoresContext ??= PluginConfig.ScoresContext;
+-            SetScoresContext(context.Id);
+-        }
+-
+-        private static void SetScoresContext(int id) {
+-            _switching = true;
+-            try {
+-                PluginConfig.ScoresContext = id;
+-            } catch (Exception ex) {
+-                Plugin.Log.Error($"Failed to switch the scores context: {ex}");
+-            } finally {
+-                _switching = false;
+-            }
+-        }
+-
+-        private static void HandleScoresContextChanged(int id) {
+-            if (_switching) return;
+-            ConfigFileData.Instance.ManualScoresContext = null;
+-        }
+-    }
+-}
+diff --git a/Source/2_Core/Managers/DataManager/ModifiersManager.cs b/Source/2_Core/Managers/DataManager/ModifiersManager.cs
+index 31df9b1..9f9af4c 100644
+--- a/Source/2_Core/Managers/DataManager/ModifiersManager.cs
++++ b/Source/2_Core/Managers/DataManager/ModifiersManager.cs
+@@ -1,5 +1,4 @@
+ ﻿using System;
+-using System.Linq;
+ using BeatLeader.Models;
+ using BeatLeader.Utils;
+ using HarmonyLib;
+@@ -8,20 +7,21 @@ using BGLib.Polyglot;
+ using TMPro;
+ using UnityEngine;
+ using Zenject;
+-using System.Collections.Generic;
+-using ModifiersCore;
+ 
+ namespace BeatLeader.DataManager {
+     internal class ModifiersManager : MonoBehaviour {
+         #region Start / OnDestroy
+ 
+         [Inject, UsedImplicitly] private GameplaySetupViewController _gameplayController;
++        private GameplayModifiersPanelController _modifiersController;
+ 
+         private enum State { Default, Overriden }
+         private State _currentState = State.Default;
+         private State _targetState = State.Default;
+ 
+         private void Start() {
++            _modifiersController = (GameplayModifiersPanelController)AccessTools
++                .Field(typeof(GameplaySetupViewController), "_gameplayModifiersPanelController").GetValue(_gameplayController);
+ 
+             GameplayModifiersPanelPatch.isPatchRequired = false;
+ 
+@@ -63,7 +63,8 @@ namespace BeatLeader.DataManager {
+         private void UpdateToggles() {
+             if (!_gameplayController.gameObject.activeInHierarchy) return;
+ 
+-            var toggles = ModifiersCore.ModifiersManager.Toggles()?.Where(t => t.Item1 != null).ToArray();
++            var toggles = (GameplayModifierToggle[])AccessTools
++                .Field(typeof(GameplayModifiersPanelController), "_gameplayModifierToggles").GetValue(_modifiersController);
+ 
+             if (toggles == null) { return; }
+ 
+@@ -82,12 +83,12 @@ namespace BeatLeader.DataManager {
+ 
+         #region DefaultState
+ 
+-        private void ApplyDefaultState((GameplayModifierToggle, IModifier)[] toggles) {
++        private void ApplyDefaultState(GameplayModifierToggle[] toggles) {
+             if (_currentState == State.Default) return;
+             _currentState = State.Default;
+ 
+             foreach (var toggle in toggles) {
+-                toggle.Item1.Start(); // return toggle view to default
++                toggle.Start(); // return toggle view to default
+             }
+ 
+             GameplayModifiersPanelPatch.isPatchRequired = false;
+@@ -98,18 +99,17 @@ namespace BeatLeader.DataManager {
+ 
+         #region OverridenState
+ 
+-        private Dictionary<string, float>? _modifiersMap;
+-        private Dictionary<string, float>? _modifiersRating;
++        private ModifiersMap _modifiersMap;
++        private ModifiersRating? _modifiersRating;
+         private int _status = 0;
+         private bool _modifiersAvailable;
+ 
+         private void UpdateModifiersMap(bool isAnyBeatmapSelected, LeaderboardKey leaderboardKey) {
+             if (!isAnyBeatmapSelected || !LeaderboardsCache.TryGetLeaderboardInfo(leaderboardKey, out var data)) {
+-                GameplayModifiersPanelPatch.ModifiersMap = _modifiersMap = null;
++                GameplayModifiersPanelPatch.ModifiersMap = _modifiersMap = default;
+                 GameplayModifiersPanelPatch.hasModifiers = _modifiersAvailable = false;
+                 _status = 0;
+                 _modifiersRating = default;
+-                NegativeModifiers.UpdateExclusiveModifiers(null);
+                 return;
+             }
+ 
+@@ -117,36 +117,36 @@ namespace BeatLeader.DataManager {
+             GameplayModifiersPanelPatch.ModifiersRating =_modifiersRating = data.DifficultyInfo.modifiersRating;
+             GameplayModifiersPanelPatch.hasModifiers = _modifiersAvailable = true;
+             _status = data.DifficultyInfo.status;
+-            NegativeModifiers.UpdateExclusiveModifiers(_modifiersMap);
+         }
+ 
+-        private void ApplyOverridenState((GameplayModifierToggle, IModifier)[] toggles) {
++        private void ApplyOverridenState(GameplayModifierToggle[] toggles) {
+             _currentState = State.Overriden;
+ 
+             foreach (var toggle in toggles) {
+-                var multiplierText = toggle.Item1._multiplierText;
+-                var key = toggle.Item2.Id;
+-                var starsKey = key.ToLower() + "Stars";
+-
+-                if (_modifiersRating != null && _modifiersRating.ContainsKey(starsKey)) {
+-                    var stars = _modifiersRating[starsKey];
++                var multiplierText = (TextMeshProUGUI)AccessTools.Field(toggle.GetType(), "_multiplierText").GetValue(toggle);
++                var modCode = ModifiersUtils.ToNameCode(toggle.gameplayModifier.modifierNameLocalizationKey);
++                if (_modifiersRating is not null && modCode is "SS" or "FS" or "SF") {
++                    var stars = modCode switch {
++                        "SS" => _modifiersRating.ssStars,
++                        "FS" => _modifiersRating.fsStars,
++                        "SF" => _modifiersRating.sfStars,
++                        _ => 0
++                    };
+                     multiplierText.text = $"<color=yellow>★ {stars:F2}</color>";
+                     continue;
+                 }
+-                if (key is "NF") {
++                if (modCode is "NF") {
+                     if (_status == 3 || _status == 6) {
+                         multiplierText.text = "0% / 0pp";
+                     } else {
+-                        toggle.Item1.Start();
++                        toggle.Start();
+                     }
+ 
+ 
+                     continue;
+                 }
+-                if (_modifiersMap != null) {
+-                    var multiplierValue = _modifiersAvailable ? _modifiersMap.GetMultiplier(toggle.Item2) : 0.0f;
+-                    multiplierText.text = multiplierValue != 0.0f ? FormatToggleText(multiplierValue, toggle.Item2.Id == "NF") : "";
+-                }
++                var multiplierValue = _modifiersAvailable ? _modifiersMap.GetMultiplier(modCode) : 0.0f;
++                multiplierText.text = multiplierValue != 0.0f ? FormatToggleText(multiplierValue, toggle.gameplayModifier.multiplierConditionallyValid) : "";
+             }
+ 
+             GameplayModifiersPanelPatch.isPatchRequired = true;
+@@ -174,7 +174,7 @@ namespace BeatLeader.DataManager {
+         #region Utils
+ 
+         private void RefreshPanel() {
+-            if (_gameplayController.gameObject.activeInHierarchy) {
++            if (_modifiersController.gameObject.activeInHierarchy) {
+                 _gameplayController.RefreshActivePanel();
+             }
+         }
+diff --git a/Source/2_Core/Managers/ReplayEnhancer/MapEnhancer.cs b/Source/2_Core/Managers/ReplayEnhancer/MapEnhancer.cs
+index 43c9e0d..da177fb 100644
+--- a/Source/2_Core/Managers/ReplayEnhancer/MapEnhancer.cs
++++ b/Source/2_Core/Managers/ReplayEnhancer/MapEnhancer.cs
+@@ -1,7 +1,6 @@
+-﻿using BeatLeader.Models.Replay;
+-using ModifiersCore;
++﻿using BeatLeader.Models;
+ using System.Collections.Generic;
+-using System.Linq;
++using BeatLeader.Models.Replay;
+ 
+ namespace BeatLeader.Core.Managers.ReplayEnhancer
+ {
+@@ -58,8 +57,6 @@ namespace BeatLeader.Core.Managers.ReplayEnhancer
+             if (gameplayModifiers.instaFail) { result.Add("IF"); }
+             if (gameplayModifiers.energyType == GameplayModifiers.EnergyType.Battery) { result.Add("BE"); }
+ 
+-            result.AddRange(ModifiersManager.CustomModifiers.Where(m => ModifiersManager.GetModifierState(m.Id)).Select(m => m.Id));
+-
+             return result;
+         }
+     }
+diff --git a/Source/2_Core/Models/API/BeatLeader/LeaderboardsInfoResponse.cs b/Source/2_Core/Models/API/BeatLeader/LeaderboardsInfoResponse.cs
+index 7ac09a7..5036767 100644
+--- a/Source/2_Core/Models/API/BeatLeader/LeaderboardsInfoResponse.cs
++++ b/Source/2_Core/Models/API/BeatLeader/LeaderboardsInfoResponse.cs
+@@ -52,8 +52,26 @@ namespace BeatLeader.Models {
+         public float techRating;
+         public int maxScore;
+         public int type;
+-        public Dictionary<string, float>? modifierValues;
+-        public Dictionary<string, float>? modifiersRating;
++        public ModifiersMap modifierValues;
++        public ModifiersRating? modifiersRating;
++    }
++
++    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
++    public class ModifiersRating {
++        public float fsPassRating;
++        public float fsAccRating;
++        public float fsTechRating;
++        public float fsStars;
++
++        public float ssPassRating;
++        public float ssAccRating;
++        public float ssTechRating;
++        public float ssStars;
++
++        public float sfPassRating;
++        public float sfAccRating;
++        public float sfTechRating;
++        public float sfStars;
+     }
+ 
+     public struct QualificationInfo {
+@@ -70,4 +88,35 @@ namespace BeatLeader.Models {
+         public bool approved;
+         public string approvers;
+     }
++
++    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
++    [StructLayout(LayoutKind.Auto)]
++    public struct ModifiersMap {
++        public float da;
++        public float fs;
++        public float ss;
++        public float sf;
++        public float gn;
++        public float na;
++        public float nb;
++        public float nf;
++        public float no;
++        public float pm;
++        public float sc;
++
++        //TODO: rework
++        public float GetModifierValueByModifierServerName(string name) {
++            return (float)(typeof(ModifiersMap).GetField(name.ToLower(), ReflectionUtils.DefaultFlags)?.GetValue(this) ?? -1f);
++        }
++
++        public void LoadFromGameModifiersParams(IEnumerable<GameplayModifierParamsSO> modifiersParams) {
++            foreach (var item in modifiersParams) {
++                var modifierServerName = ModifiersMapManager
++                    .ParseModifierLocalizationKeyToServerName(item.modifierNameLocalizationKey);
++
++                typeof(ModifiersMap).GetField(modifierServerName.ToLower(),
++                    ReflectionUtils.DefaultFlags)?.SetValueDirect(__makeref(this), item.multiplier);
++            }
++        }
++    }
+ }
+\ No newline at end of file
+diff --git a/Source/2_Core/Modifiers/GolfModifier.cs b/Source/2_Core/Modifiers/GolfModifier.cs
+deleted file mode 100644
+index 5105292..0000000
+--- a/Source/2_Core/Modifiers/GolfModifier.cs
++++ /dev/null
+@@ -1,19 +0,0 @@
+-using ModifiersCore;
+-using UnityEngine;
+-
+-namespace BeatLeader {
+-    public static class GolfModifier {
+-        internal const string Id = "GOLF";
+-
+-        public static CustomModifier GOLF = new CustomModifier(
+-            Id,
+-            "Golf",
+-            "Score goes only to the Golf leaderboard, where lower accuracy is better. Needs accuracy of at most 50%",
+-            BundleLoader.GolfIcon,
+-            new Color(0.2f, 0.75f, 0.3f),
+-            Color.yellow,
+-            0f,
+-            MutuallyExclusiveModifiers: NegativeModifiers.AlwaysNegative
+-        );
+-    }
+-}
+diff --git a/Source/2_Core/Modifiers/NegativeModifiers.cs b/Source/2_Core/Modifiers/NegativeModifiers.cs
+deleted file mode 100644
+index 6e4801a..0000000
+--- a/Source/2_Core/Modifiers/NegativeModifiers.cs
++++ /dev/null
+@@ -1,54 +0,0 @@
+-using System;
+-using System.Collections.Generic;
+-using System.Linq;
+-using ModifiersCore;
+-
+-namespace BeatLeader {
+-    public static class NegativeModifiers {
+-        internal static readonly string[] AlwaysNegative = { "NF", "NO", "NB", "NA", "SS", "SC" };
+-
+-        private static readonly string[] restrictedModifiers = { GolfModifier.Id };
+-
+-        private static string[] _negativeModifiers = AlwaysNegative;
+-
+-        public static void UpdateExclusiveModifiers(IReadOnlyDictionary<string, float>? modifierValues) {
+-            _negativeModifiers = modifierValues == null
+-                ? AlwaysNegative
+-                : modifierValues
+-                    .Where(x => x.Value < 0)
+-                    .Select(x => x.Key.ToUpperInvariant())
+-                    .Where(ModifiersManager.HasModifierWithId)
+-                    .Union(AlwaysNegative)
+-                    .ToArray();
+-
+-            foreach (var id in restrictedModifiers) {
+-                if (!ModifiersManager.HasModifierWithId(id)) continue;
+-                ModifiersManager.SetMutuallyExclusiveModifiers(id, _negativeModifiers);
+-                if (HasNegativeModifiers(id)) {
+-                    DisableModifier(id);
+-                }
+-            }
+-        }
+-
+-        public static bool HasNegativeModifiers(string id) {
+-            return IsEnabled(id) && _negativeModifiers.Any(IsEnabled);
+-        }
+-
+-        private static bool IsEnabled(string id) {
+-            try {
+-                return ModifiersManager.GetModifierState(id);
+-            } catch (InvalidOperationException) {
+-                return false;
+-            }
+-        }
+-
+-        private static void DisableModifier(string id) {
+-            var toggle = ModifiersManager.Toggles()?.FirstOrDefault(x => x.Item2.Id == id).Item1;
+-            if (toggle != null) {
+-                toggle.toggle.isOn = false;
+-            } else {
+-                ModifiersManager.SetModifierState(id, false);
+-            }
+-        }
+-    }
+-}
+diff --git a/Source/2_Core/Modifiers/SpeedModifiers.cs b/Source/2_Core/Modifiers/SpeedModifiers.cs
+deleted file mode 100644
+index b630a3a..0000000
+--- a/Source/2_Core/Modifiers/SpeedModifiers.cs
++++ /dev/null
+@@ -1,51 +0,0 @@
+-﻿using ModifiersCore;
+-using System.Collections.Generic;
+-using UnityEngine;
+-
+-namespace BeatLeader {
+-    public static class SpeedModifiers {
+-        public static CustomModifier BFS = new CustomModifier(
+-            "BFS",
+-            "Better Faster Song",
+-            "Increases song speed by 20%, note speed by 10%",
+-            BundleLoader.BFSIcon,
+-            Color.blue,
+-            Color.yellow,
+-            0.1f,
+-            new string[] { ModifierCategories.Speed },
+-            new string[] { ModifierCategories.Speed }
+-        );
+-
+-        public static CustomModifier BSF = new CustomModifier(
+-            "BSF",
+-            "Better Super Fast Song",
+-            "Increases song speed by 50%, note speed by 25%",
+-            BundleLoader.BSFIcon,
+-            Color.blue,
+-            Color.yellow,
+-            0.2f,
+-            new string[] { ModifierCategories.Speed },
+-            new string[] { ModifierCategories.Speed }
+-        );
+-
+-        public static float SongSpeed() {
+-            if (ModifiersManager.GetModifierState(BFS.Id)) {
+-                return 1.2f;
+-            } else if (ModifiersManager.GetModifierState(BSF.Id)) {
+-                return 1.5f;
+-            }
+-            return 1f;
+-        }
+-
+-        public static float NoteSpeed() {
+-            return 1 + (SongSpeed() - 1) / 2;
+-        }
+-
+-        public static float NoteJumpSpeedMultiplier() {
+-            var setupData = BS_Utils.Plugin.LevelData?.GameplayCoreSceneSetupData;
+-            if (setupData == null || setupData.practiceSettings != null) return 1f;
+-
+-            return NoteSpeed() / SongSpeed();
+-        }
+-    }
+-}
+\ No newline at end of file
+diff --git a/Source/2_Core/Replayer/ReplayerMenuLoader.cs b/Source/2_Core/Replayer/ReplayerMenuLoader.cs
+index 2cc5b59..c4c6c6e 100644
+--- a/Source/2_Core/Replayer/ReplayerMenuLoader.cs
++++ b/Source/2_Core/Replayer/ReplayerMenuLoader.cs
+@@ -18,7 +18,6 @@ using ModestTree;
+ using SiraUtil.Tools.FPFC;
+ using UnityEngine;
+ using Zenject;
+-using ModifiersManager = ModifiersCore.ModifiersManager;
+ 
+ namespace BeatLeader.Replayer {
+     [PublicAPI]
+@@ -247,7 +246,6 @@ namespace BeatLeader.Replayer {
+                 beatmap,
+                 data.EnvironmentInfo
+             );
+-            PatchModifiers(settings.IgnoreModifiers ? string.Empty : replays.First().replay.info.modifiers);
+             //starting
+             StartReplayer(data, finishCallback);
+         }
+@@ -257,7 +255,6 @@ namespace BeatLeader.Replayer {
+             InputUtils.OverrideUsesFPFC = _fpfcSettings.Enabled;
+             if (!_launcher.StartReplay(data, finishCallback)) {
+                 InputUtils.OverrideUsesFPFC = null;
+-                UnpatchModifiers();
+                 return;
+             }
+         }
+@@ -280,34 +277,10 @@ namespace BeatLeader.Replayer {
+             _fpfcSettings.Enabled = usedFpfc;
+             InputUtils.OverrideUsesFPFC = null;
+             InputUtils.EnableCursor(!usedFpfc);
+-            UnpatchModifiers();
+         }
+ 
+         #endregion
+ 
+-        #region Modifiers
+-
+-        private static readonly Dictionary<string, bool> modifierStates = new();
+-
+-        private static void PatchModifiers(string modifiers) {
+-            var modifierList = modifiers.Split(',');
+-            foreach (var modifier in ModifiersManager.CustomModifiers) {
+-                if (!modifierStates.ContainsKey(modifier.Id)) {
+-                    modifierStates[modifier.Id] = ModifiersManager.GetModifierState(modifier.Id);
+-                }
+-                ModifiersManager.SetModifierState(modifier.Id, modifierList.Contains(modifier.Id));
+-            }
+-        }
+-
+-        private static void UnpatchModifiers() {
+-            foreach (var pair in modifierStates) {
+-                ModifiersManager.SetModifierState(pair.Key, pair.Value);
+-            }
+-            modifierStates.Clear();
+-        }
+-        
+-        #endregion
+-
+         #region ReplayTools
+ 
+         private const int HashLength = 40;
+diff --git a/Source/2_Core/Replayer/Tweaking/TweaksHandler.cs b/Source/2_Core/Replayer/Tweaking/TweaksHandler.cs
+index f9d23d8..c3ade8d 100644
+--- a/Source/2_Core/Replayer/Tweaking/TweaksHandler.cs
++++ b/Source/2_Core/Replayer/Tweaking/TweaksHandler.cs
+@@ -27,6 +27,7 @@ namespace BeatLeader.Replayer.Tweaking {
+             new GarbageDisablerTweak(),
+             new InteropsLoaderTweak(),
+             new MethodsSilencerTweak(),
++            new ModifiersTweak(),
+             new RaycastBlockerTweak(),
+             new RoomOffsetsTweak(),
+             new ReplayFailTweak(),
+diff --git a/Source/3_AssetBundle/BundleLoader.cs b/Source/3_AssetBundle/BundleLoader.cs
+index 5082cab..2a178f5 100644
+--- a/Source/3_AssetBundle/BundleLoader.cs
++++ b/Source/3_AssetBundle/BundleLoader.cs
+@@ -257,10 +257,6 @@ namespace BeatLeader {
+         
+         [UsedImplicitly] public static Sprite AlphaIcon;
+ 
+-        [UsedImplicitly] public static Sprite BFSIcon;
+-
+-        [UsedImplicitly] public static Sprite BSFIcon;
+-
+         public static SpriteCollection Sprites;
+         
+         private static List<Sprite> _loadedSprites = null!;
+@@ -345,9 +341,6 @@ namespace BeatLeader {
+             AvatarIcon = assetBundle.LoadAsset<Sprite>("BL_AvatarIcon");
+             
+             HubIcon = assetBundle.LoadAsset<Sprite>("BL_HubIcon");
+-            BFSIcon = assetBundle.LoadAsset<Sprite>("BL_BFSIcon");
+-            BSFIcon = assetBundle.LoadAsset<Sprite>("BL_BSFIcon");
+-
+             Sprites = assetBundle.LoadAsset<SpriteCollection>("SpriteCollection");
+ 
+             _loadedSprites = assetBundle.LoadAllAssets<Sprite>().ToList();
+diff --git a/Source/7_Utils/Replays/BeatLeaderReplay/ReplayDataUtils.cs b/Source/7_Utils/Replays/BeatLeaderReplay/ReplayDataUtils.cs
+index 3e57e49..4bd0bfb 100644
+--- a/Source/7_Utils/Replays/BeatLeaderReplay/ReplayDataUtils.cs
++++ b/Source/7_Utils/Replays/BeatLeaderReplay/ReplayDataUtils.cs
+@@ -119,10 +119,9 @@ namespace BeatLeader.Utils {
+         #region Data Management
+ 
+         private static GameplayModifiers.SongSpeed SongSpeedFromModifiers(string modifiers) {
+-            var codes = modifiers.Split(',');
+-            if (codes.Contains("SS")) return GameplayModifiers.SongSpeed.Slower;
+-            if (codes.Contains("SF")) return GameplayModifiers.SongSpeed.SuperFast;
+-            if (codes.Contains("FS")) return GameplayModifiers.SongSpeed.Faster;
++            if (modifiers.Contains("SS")) return GameplayModifiers.SongSpeed.Slower;
++            if (modifiers.Contains("SF")) return GameplayModifiers.SongSpeed.SuperFast;
++            if (modifiers.Contains("FS")) return GameplayModifiers.SongSpeed.Faster;
+ 
+             return GameplayModifiers.SongSpeed.Normal;
+         }
+diff --git a/Source/7_Utils/Replays/BeatLeaderReplay/ReplayUtils.cs b/Source/7_Utils/Replays/BeatLeaderReplay/ReplayUtils.cs
+index 0e87014..1d708c6 100644
+--- a/Source/7_Utils/Replays/BeatLeaderReplay/ReplayUtils.cs
++++ b/Source/7_Utils/Replays/BeatLeaderReplay/ReplayUtils.cs
+@@ -302,6 +302,22 @@ namespace BeatLeader.Utils {
+             return ControllerEnum.unknown;
+         }
+ 
++        private static float GetPositiveMultiplier(this ModifiersMap modifiersObject, string modifiers) {
++            var modifiersMap = modifiersObject.ToDictionary<float>();
++            return 1 + modifiersMap.Keys.Where(
++                modifier => modifiers.Contains(modifier)
++                    && modifiersMap[modifier] > 0
++            ).Sum(modifier => modifiersMap[modifier]);
++        }
++
++        private static float GetNegativeMultiplier(this ModifiersMap modifiersObject, string modifiers) {
++            var modifiersMap = modifiersObject.ToDictionary<float>();
++            return 1 + modifiersMap.Keys.Where(
++                modifier => modifiers.Contains(modifier)
++                    && modifiersMap[modifier] < 0
++            ).Sum(modifier => modifiersMap[modifier]);
++        }
++
+         #endregion
+ 
+         #region Extensions
+diff --git a/Source/7_Utils/Replays/ModifiersUtils.cs b/Source/7_Utils/Replays/ModifiersUtils.cs
+index bba54ed..addb900 100644
+--- a/Source/7_Utils/Replays/ModifiersUtils.cs
++++ b/Source/7_Utils/Replays/ModifiersUtils.cs
+@@ -1,23 +1,64 @@
+ ﻿using System;
+ using System.Collections.Generic;
+ using BeatLeader.Models;
+-using ModifiersCore;
+ 
+ namespace BeatLeader.Utils {
+     internal static class ModifiersUtils {
+-        private static readonly Dictionary<string, string> multiplierIds = new() {
+-            { "BFS", "FS" },
+-            { "BSF", "SF" }
++        private static readonly Dictionary<string, string> _modifierNameToCodeMapping = new() {
++            { "MODIFIER_NO_FAIL_ON_0_ENERGY", "NF" },
++            { "MODIFIER_ONE_LIFE", "IF" },
++            { "MODIFIER_FOUR_LIVES", "BE" },
++            { "MODIFIER_NO_BOMBS", "NB" },
++            { "MODIFIER_NO_OBSTACLES", "NO" },
++            { "MODIFIER_NO_ARROWS", "NA" },
++            { "MODIFIER_GHOST_NOTES", "GN" },
++            { "MODIFIER_DISAPPEARING_ARROWS", "DA" },
++            { "MODIFIER_SMALL_CUBES", "SC" },
++            { "MODIFIER_PRO_MODE", "PM" },
++            { "MODIFIER_STRICT_ANGLES", "SA" },
++            { "MODIFIER_ZEN_MODE", "ZM" },
++            { "MODIFIER_SLOWER_SONG", "SS" },
++            { "MODIFIER_FASTER_SONG", "FS" },
++            { "MODIFIER_SUPER_FAST_SONG", "SF" }
+         };
+ 
+-        internal static float GetMultiplier(this Dictionary<string, float>? modifiersMap, IModifier modifier) {
+-            var hasBaseId = multiplierIds.TryGetValue(modifier.Id, out var id);
+-            if (!hasBaseId) id = modifier.Id;
++        public static IEnumerable<string> ModifierCodes => _modifierNameToCodeMapping.Values;
+ 
+-            if (modifiersMap != null && modifiersMap.TryGetValue(id.ToLower(), out var value)) {
+-                return value;
+-            }
+-            return modifier is ICustomModifier && !hasBaseId ? modifier.Multiplier : 0f;
++        internal static string ToNameCode(string localizationKey) {
++            return _modifierNameToCodeMapping[localizationKey];
++        }
++
++        public static bool GetModifierState(this GameplayModifiers modifiers, string modifierCode) {
++            return modifierCode switch {
++                "DA" => modifiers.disappearingArrows,
++                "FS" => modifiers.songSpeed is GameplayModifiers.SongSpeed.Faster,
++                "SS" => modifiers.songSpeed is GameplayModifiers.SongSpeed.Slower,
++                "SF" => modifiers.songSpeed is GameplayModifiers.SongSpeed.SuperFast,
++                "GN" => modifiers.ghostNotes,
++                "NA" => modifiers.noArrows,
++                "NB" => modifiers.noBombs,
++                "NF" => modifiers.noFailOn0Energy,
++                "NO" => modifiers.enabledObstacleType is GameplayModifiers.EnabledObstacleType.NoObstacles,
++                "PM" => modifiers.proMode,
++                "SC" => modifiers.smallCubes,
++                _ => false
++            };
++        }
++
++        public static float GetMultiplier(this ModifiersMap modifiersMap, string modifierCode) {
++            return modifierCode switch {
++                "DA" => modifiersMap.da,
++                "FS" => modifiersMap.fs,
++                "SS" => modifiersMap.ss,
++                "SF" => modifiersMap.sf,
++                "GN" => modifiersMap.gn,
++                "NA" => modifiersMap.na,
++                "NB" => modifiersMap.nb,
++                "NO" => modifiersMap.no,
++                "PM" => modifiersMap.pm,
++                "SC" => modifiersMap.sc,
++                _ => 0.0f
++            };
+         }
+ 
+         internal static string GetRankForMultiplier(float modifier) {
+diff --git a/Source/7_Utils/Replays/ScoreUtil.cs b/Source/7_Utils/Replays/ScoreUtil.cs
+index fc3be71..3524753 100644
+--- a/Source/7_Utils/Replays/ScoreUtil.cs
++++ b/Source/7_Utils/Replays/ScoreUtil.cs
+@@ -1,6 +1,4 @@
+ ﻿using System;
+-using System.Linq;
+-using System.Reflection;
+ using System.Threading;
+ using BeatLeader.API;
+ using BeatLeader.Models;
+@@ -21,22 +19,7 @@ namespace BeatLeader.Utils {
+         }
+ 
+         private static bool ShouldSubmit() {
+-            return Submission && (SiraSubmission || OnlySpeedTicketDisablesSubmission()) && BS_UtilsSubmission;
+-        }
+-
+-        internal const string SpeedTicketSource = "BeatLeader";
+-        internal const string SpeedTicketReason = "BFS and BSF scores go to BeatLeader only";
+-
+-        internal static SiraUtil.Submissions.Submission? SiraSubmissionService;
+-
+-        private static readonly PropertyInfo? ticketSourceProperty = typeof(SiraUtil.Submissions.Ticket)
+-            .GetProperty("Source", BindingFlags.Instance | BindingFlags.NonPublic);
+-
+-        private static bool OnlySpeedTicketDisablesSubmission() {
+-            var tickets = SiraSubmissionService?.Tickets();
+-            if (tickets == null || tickets.Length == 0) return false;
+-            return tickets.All(ticket => ticketSourceProperty?.GetValue(ticket) as string == SpeedTicketSource
+-                && ticket.Reasons().All(reason => reason == SpeedTicketReason));
++            return Submission && SiraSubmission && BS_UtilsSubmission;
+         }
+ 
+         #endregion
+diff --git a/Source/8_UI/Leaderboard/Components/Header/MapDifficultyPanel.cs b/Source/8_UI/Leaderboard/Components/Header/MapDifficultyPanel.cs
+index 6773633..8f85444 100644
+--- a/Source/8_UI/Leaderboard/Components/Header/MapDifficultyPanel.cs
++++ b/Source/8_UI/Leaderboard/Components/Header/MapDifficultyPanel.cs
+@@ -1,11 +1,9 @@
+ ﻿using System;
+-using System.Collections.Generic;
+ using System.Linq;
+ using BeatLeader.Models;
+ using BeatLeader.Utils;
+ using BeatSaberMarkupLanguage.Attributes;
+ using JetBrains.Annotations;
+-using ModifiersCore;
+ using UnityEngine;
+ 
+ namespace BeatLeader.Components {
+@@ -116,24 +114,31 @@ namespace BeatLeader.Components {
+         #region Modifiers
+ 
+         private GameplayModifiers _gameplayModifiers = new();
+-        private Dictionary<string, float>? _modifiersRating;
+-        private Dictionary<string, float>? _modifiersMap;
++        private ModifiersRating? _modifiersRating;
++        private ModifiersMap _modifiersMap;
+ 
+         private void ModifyDiffRating(ref DiffInfo diffInfo) {
+             if (_modifiersRating == null) return;
+-
+-            foreach (var modifier in ModifiersManager.Modifiers) {
+-                var lowerId = modifier.Id.ToLower();
+-                if (_modifiersRating.ContainsKey(lowerId + "Stars") &&
+-                    ModifiersManager.GetModifierState(modifier.Id)) {
+-                    diffInfo.passRating = _modifiersRating[lowerId + "PassRating"];
+-                    diffInfo.accRating = _modifiersRating[lowerId + "AccRating"];
+-                    diffInfo.techRating = _modifiersRating[lowerId + "TechRating"];
+-                    diffInfo.stars = _modifiersRating[lowerId + "Stars"];
++            switch (_gameplayModifiers.songSpeed) {
++                case GameplayModifiers.SongSpeed.Faster:
++                    diffInfo.passRating = _modifiersRating.fsPassRating;
++                    diffInfo.accRating = _modifiersRating.fsAccRating;
++                    diffInfo.techRating = _modifiersRating.fsTechRating;
++                    diffInfo.stars = _modifiersRating.fsStars;
++                    break;
++                case GameplayModifiers.SongSpeed.Slower:
++                    diffInfo.passRating = _modifiersRating.ssPassRating;
++                    diffInfo.accRating = _modifiersRating.ssAccRating;
++                    diffInfo.techRating = _modifiersRating.ssTechRating;
++                    diffInfo.stars = _modifiersRating.ssStars;
++                    break;
++                case GameplayModifiers.SongSpeed.SuperFast:
++                    diffInfo.passRating = _modifiersRating.sfPassRating;
++                    diffInfo.accRating = _modifiersRating.sfAccRating;
++                    diffInfo.techRating = _modifiersRating.sfTechRating;
++                    diffInfo.stars = _modifiersRating.sfStars;
+                     break;
+-                }
+             }
+-
+             var summand = CalculateModifiersSummand();
+             ApplyMultiplier(ref diffInfo.passRating, summand);
+             ApplyMultiplier(ref diffInfo.accRating, summand);
+@@ -146,10 +151,9 @@ namespace BeatLeader.Components {
+         }
+ 
+         private float CalculateModifiersSummand() {
+-            return ModifiersManager
+-                    .Modifiers
+-                    .Where(m => m.Id != "NF" && !_modifiersRating!.ContainsKey(m.Id.ToLower() + "Stars") && ModifiersManager.GetModifierState(m.Id))
+-                    .Sum(m => _modifiersMap.GetMultiplier(m));
++            return ModifiersUtils.ModifierCodes
++                .Where(code => _gameplayModifiers.GetModifierState(code))
++                .Sum(code => _modifiersMap.GetMultiplier(code));
+         }
+ 
+         #endregion
+diff --git a/Source/8_UI/Leaderboard/Components/Header/MapStatus.cs b/Source/8_UI/Leaderboard/Components/Header/MapStatus.cs
+index 3213752..b94ae71 100644
+--- a/Source/8_UI/Leaderboard/Components/Header/MapStatus.cs
++++ b/Source/8_UI/Leaderboard/Components/Header/MapStatus.cs
+@@ -2,8 +2,6 @@
+ using BeatSaberMarkupLanguage.Attributes;
+ using HMUI;
+ using JetBrains.Annotations;
+-using ModifiersCore;
+-using System.Collections.Generic;
+ using TMPro;
+ 
+ namespace BeatLeader.Components {
+@@ -53,18 +51,15 @@ namespace BeatLeader.Components {
+             MapDifficultyPanel.NotifyDiffInfoChanged(_diffInfo);
+             var stars = _diffInfo.stars;
+             var modifiersApplied = false;
+-
+-            var rating = _diffInfo.modifiersRating;
+-            if (rating != null) {
+-                foreach (var modifier in ModifiersManager.Modifiers) {
+-                    var lowerId = modifier.Id.ToLower();
+-                    if (rating.ContainsKey(lowerId + "Stars") &&
+-                        ModifiersManager.GetModifierState(modifier.Id)) {
+-                        stars = rating[lowerId + "Stars"];
+-                        modifiersApplied = true;
+-                        break;
+-                    }
+-                }
++            if (_diffInfo.modifiersRating is { } rating &&
++                _gameplayModifiers is { songSpeed: not GameplayModifiers.SongSpeed.Normal } modifiers) {
++                stars = modifiers.songSpeed switch {
++                    GameplayModifiers.SongSpeed.Slower => rating.ssStars,
++                    GameplayModifiers.SongSpeed.Faster => rating.fsStars,
++                    GameplayModifiers.SongSpeed.SuperFast => rating.sfStars,
++                    _ => stars,
++                };
++                modifiersApplied = true;
+             }
+ 
+             var text = _rankedStatus.ToString();
+diff --git a/Source/8_UI/Leaderboard/Components/TopPanel/PlayerInfo.cs b/Source/8_UI/Leaderboard/Components/TopPanel/PlayerInfo.cs
+index c6d2312..8ff9559 100644
+--- a/Source/8_UI/Leaderboard/Components/TopPanel/PlayerInfo.cs
++++ b/Source/8_UI/Leaderboard/Components/TopPanel/PlayerInfo.cs
+@@ -123,7 +123,6 @@ namespace BeatLeader.Components {
+         }
+ 
+         private void ChangeScoreContext(int context) {
+-            if (player == null) return;
+             OnProfileUpdated(player);
+         }
+ 
+diff --git a/Source/BeatLeader.csproj b/Source/BeatLeader.csproj
+index c403016..b816f91 100644
+--- a/Source/BeatLeader.csproj
++++ b/Source/BeatLeader.csproj
+@@ -142,7 +142,7 @@
+       <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\GameInit.dll</HintPath>
+       <Publicize>True</Publicize>
+     </Reference>
+-    <Reference Include="GameplayCore" Publicize="true">
++    <Reference Include="GameplayCore">
+       <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\GameplayCore.dll</HintPath>
+       <Private>False</Private>
+     </Reference>
+@@ -150,10 +150,6 @@
+       <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\HMLib.dll</HintPath>
+       <Private>False</Private>
+     </Reference>
+-    <Reference Include="HMRendering" Publicize="true">
+-      <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\HMRendering.dll</HintPath>
+-      <Private>False</Private>
+-    </Reference>
+     <Reference Include="HMUI" Publicize="True">
+       <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\HMUI.dll</HintPath>
+       <Private>False</Private>
+@@ -348,12 +344,6 @@
+       <Private>False</Private>
+     </Reference>
+   </ItemGroup>
+-  <ItemGroup>
+-    <ProjectReference Include="..\modifiers-core\ModifiersCore\ModifiersCore.csproj">
+-      <Private>False</Private>
+-      <AdditionalProperties>BeatSaberDir=$(BeatSaberDir)</AdditionalProperties>
+-    </ProjectReference>
+-  </ItemGroup>
+   <ItemGroup>
+     <EmbeddedResource Include="9_Resources\AssetBundles\asset_bundle" />
+     <EmbeddedResource Include="9_Resources\BSML\**\*.bsml" />
+diff --git a/Source/manifest.json b/Source/manifest.json
+index 6a0fc72..ee4f4a7 100644
+--- a/Source/manifest.json
++++ b/Source/manifest.json
+@@ -15,8 +15,7 @@
+     "BS Utils": "^1.12.1",
+     "System.IO.Compression": "^4.6.0",
+     "System.IO.Compression.FileSystem": "^4.6.0",
+-    "Reactive": "^2.0.0",
+-    "ModifiersCore": "^1.0.0"
++    "Reactive": "^2.0.0"
+   },
+   "loadAfter": [
+     "BetterSongList",

@@ -1,0 +1,142 @@
+Source: https://github.com/Aeroluna/Heck
+Commit: fb27877b40adbda980307603ffce171017d87144
+
+diff --git a/Chroma/Chroma.csproj b/Chroma/Chroma.csproj
+index 959677e..83c3aaf 100644
+--- a/Chroma/Chroma.csproj
++++ b/Chroma/Chroma.csproj
+@@ -67,31 +67,13 @@
+     <EmbeddedResource Include="Settings\modifiers.bsml"/>
+   </ItemGroup>
+ 
+-  <Target Name="RestoreLookupID" BeforeTargets="EmbedLookupID">
+-    <MSBuild
+-            Projects="..\LookupID\LookupID.vcxproj"
+-            Targets="Restore">
+-    </MSBuild>
+-  </Target>
+-
+-  <Target Name="EmbedLookupID" AfterTargets="ResolveAssemblyReferences">
+-    <MSBuild
+-            Projects="..\LookupID\LookupID.vcxproj"
+-            Targets="Build;GetTargetPath"
+-            Properties="Configuration=Release;Platform=x64">
+-      <Output TaskParameter="TargetOutputs" PropertyName="LookupIDAssembly"/>
+-    </MSBuild>
+-    <ItemGroup>
+-      <EmbeddedResource Include="$(LookupIDAssembly)">
+-        <LogicalName>Chroma.LookupID.dll</LogicalName>
+-      </EmbeddedResource>
+-    </ItemGroup>
+-  </Target>
++  <ItemGroup>
++    <EmbeddedResource Include="$(BeatSaberDir)\Libs\Native\LookupID.dll" LogicalName="Chroma.LookupID.dll"/>
++  </ItemGroup>
+ 
+   <ItemGroup>
+-    <PackageReference Include="BeatSaberModdingTools.Tasks.Luna" Version="2.1.0"/>
++    <PackageReference Include="BeatSaberModdingTools.Tasks" Version="2.0.0-beta7" PrivateAssets="all"/>
+     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.*"/>
+-    <PackageReference Include="LunaBSMod.Tasks" Version="1.1.0"/>
+     <PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.354"/>
+   </ItemGroup>
+ </Project>
+diff --git a/Chroma/HarmonyPatches/Colorizer/NoteObjectColorize.cs b/Chroma/HarmonyPatches/Colorizer/NoteObjectColorize.cs
+index a29d08c..eb2a1cb 100644
+--- a/Chroma/HarmonyPatches/Colorizer/NoteObjectColorize.cs
++++ b/Chroma/HarmonyPatches/Colorizer/NoteObjectColorize.cs
+@@ -56,7 +56,7 @@ internal class NoteObjectColorize : IAffinity, IDisposable
+     [AffinityPostfix]
+     [AffinityPatch(typeof(GameNoteController), nameof(GameNoteController.Init))]
+     [AffinityPatch(typeof(BurstSliderGameNoteController), nameof(BurstSliderGameNoteController.Init))]
+-    private void NoteColorize(GameNoteController __instance, NoteData noteData)
++    private void NoteColorize(NoteController __instance, NoteData noteData)
+     {
+         if (_config.NoteColoringDisabled)
+         {
+diff --git a/Directory.Build.props b/Directory.Build.props
+new file mode 100644
+index 0000000..45942d5
+--- /dev/null
++++ b/Directory.Build.props
+@@ -0,0 +1,15 @@
++<Project>
++  <!-- Local build only: replaces LunaBSMod.Tasks 1.1.0 (login-only feed) with what its public source sets for configuration Release-1.46.0. -->
++  <PropertyGroup>
++    <DefineConstants>$(DefineConstants);RELEASE;V1_46_0;LATEST</DefineConstants>
++    <GameVersion>1.47.0</GameVersion>
++    <DebugType>portable</DebugType>
++    <Optimize>true</Optimize>
++    <BSMTProjectType>BSIPA</BSMTProjectType>
++    <GenerateManifest>true</GenerateManifest>
++  </PropertyGroup>
++  <ItemDefinitionGroup>
++    <Reference Private="False" />
++    <ProjectReference Private="False" />
++  </ItemDefinitionGroup>
++</Project>
+diff --git a/Heck/Heck.csproj b/Heck/Heck.csproj
+index b3e369d..ceb6bc2 100644
+--- a/Heck/Heck.csproj
++++ b/Heck/Heck.csproj
+@@ -73,9 +73,8 @@
+   </ItemGroup>
+ 
+   <ItemGroup>
+-    <PackageReference Include="BeatSaberModdingTools.Tasks.Luna" Version="2.1.0"/>
++    <PackageReference Include="BeatSaberModdingTools.Tasks" Version="2.0.0-beta7" PrivateAssets="all"/>
+     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.*"/>
+-    <PackageReference Include="LunaBSMod.Tasks" Version="1.1.0"/>
+     <PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.354"/>
+   </ItemGroup>
+ </Project>
+diff --git a/NoodleExtensions/HarmonyPatches/ObjectProcessing/ProcessNotesNoodleDataInTimeRow.cs b/NoodleExtensions/HarmonyPatches/ObjectProcessing/ProcessNotesNoodleDataInTimeRow.cs
+index 91c3123..f378e6c 100644
+--- a/NoodleExtensions/HarmonyPatches/ObjectProcessing/ProcessNotesNoodleDataInTimeRow.cs
++++ b/NoodleExtensions/HarmonyPatches/ObjectProcessing/ProcessNotesNoodleDataInTimeRow.cs
+@@ -58,7 +58,7 @@ internal static class ProcessNotesNoodleDataInTimeRow
+     [HarmonyPostfix]
+     [HarmonyPatch(nameof(BeatmapObjectsInTimeRowProcessor.HandleCurrentTimeSliceAllNotesAndSlidersDidFinishTimeSlice))]
+     private static void ProcessAllNotesInTimeRowPatch(
+-        NoodleBeatmapObjectsInTimeRowProcessor __instance,
++        BeatmapObjectsInTimeRowProcessor __instance,
+         int ____numberOfLines,
+         object allObjectsTimeSlice)
+     {
+@@ -280,7 +280,7 @@ internal static class ProcessNotesNoodleDataInTimeRow
+     [HarmonyPrefix]
+     [HarmonyPatch(nameof(BeatmapObjectsInTimeRowProcessor.HandleCurrentTimeSliceColorNotesDidFinishTimeSlice))]
+     private static void ProcessColorNotesInTimeRowPatch(
+-        NoodleBeatmapObjectsInTimeRowProcessor __instance,
++        BeatmapObjectsInTimeRowProcessor __instance,
+         int ____numberOfLines,
+         object currentTimeSlice)
+     {
+diff --git a/NoodleExtensions/HarmonyPatches/SmallFixes/SaberPlayerMovementFix.cs b/NoodleExtensions/HarmonyPatches/SmallFixes/SaberPlayerMovementFix.cs
+index 80a3206..f8554d5 100644
+--- a/NoodleExtensions/HarmonyPatches/SmallFixes/SaberPlayerMovementFix.cs
++++ b/NoodleExtensions/HarmonyPatches/SmallFixes/SaberPlayerMovementFix.cs
+@@ -169,7 +169,7 @@ internal class SaberPlayerMovementFix : IAffinity, IDisposable
+     private void CreateSaberMovementData(
+         ref IBladeMovementData movementData,
+         SaberTrail __instance,
+-        TrailRenderer ____trailRenderer)
++        SaberTrailRenderer ____trailRenderer)
+     {
+         if (!_active)
+         {
+diff --git a/NoodleExtensions/NoodleExtensions.csproj b/NoodleExtensions/NoodleExtensions.csproj
+index e8169ff..19cb67c 100644
+--- a/NoodleExtensions/NoodleExtensions.csproj
++++ b/NoodleExtensions/NoodleExtensions.csproj
+@@ -55,9 +55,8 @@
+   </ItemGroup>
+ 
+   <ItemGroup>
+-    <PackageReference Include="BeatSaberModdingTools.Tasks.Luna" Version="2.1.0"/>
++    <PackageReference Include="BeatSaberModdingTools.Tasks" Version="2.0.0-beta7" PrivateAssets="all"/>
+     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.*"/>
+-    <PackageReference Include="LunaBSMod.Tasks" Version="1.1.0"/>
+     <PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.354"/>
+   </ItemGroup>
+ </Project>

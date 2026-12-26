@@ -1,0 +1,133 @@
+Source: https://github.com/BeatSaber-Latest-Modpack/BeatSaberCustomCampaigns
+Commit: e806a24e2b4c2052f9cb26582424794531625dcb
+
+diff --git a/CustomCampaigns/HarmonyPatches/AchievementsEvaluationHandlerHandleCampaignOverallStatsDataDidUpdatePatch.cs b/CustomCampaigns/HarmonyPatches/AchievementsEvaluationHandlerHandleCampaignOverallStatsDataDidUpdatePatch.cs
+deleted file mode 100644
+index cb55e97..0000000
+--- a/CustomCampaigns/HarmonyPatches/AchievementsEvaluationHandlerHandleCampaignOverallStatsDataDidUpdatePatch.cs
++++ /dev/null
+@@ -1,23 +0,0 @@
+-﻿using CustomCampaigns.Campaign.Missions;
+-using HarmonyLib;
+-using IPA.Utilities;
+-using SongCore;
+-
+-namespace CustomCampaigns.HarmonyPatches
+-{
+-    [HarmonyPatch(typeof(AchievementsEvaluationHandler), "HandleCampaignOverallStatsDataDidUpdate")]
+-    public class AchievementsEvaluationHandlerHandleCampaignOverallStatsDataDidUpdatePatch
+-    {
+-        public static bool Prefix(MissionCompletionResults missionCompletionResults, IMissionNode missionNode, AchievementsEvaluationHandler __instance)
+-        {
+-            var missionData = missionNode.missionData as CustomMissionDataSO;
+-            if (missionData != null)
+-            {
+-                __instance.InvokeMethod<object, AchievementsEvaluationHandler>("ProcessMissionFinishData", missionNode, missionCompletionResults);
+-                __instance.InvokeMethod<object, AchievementsEvaluationHandler>("ProcessLevelFinishData", missionNode.missionData.beatmapDifficulty, missionCompletionResults.levelCompletionResults);
+-                return false;
+-            }
+-            return true;
+-        }
+-    }
+-}
+diff --git a/CustomCampaigns/HarmonyPatches/CampaignFlowCoordinatorHandleMissionSelectionNavigationControllerDidPressPlayButtonPatch.cs b/CustomCampaigns/HarmonyPatches/CampaignFlowCoordinatorHandleMissionSelectionNavigationControllerDidPressPlayButtonPatch.cs
+deleted file mode 100644
+index 4acbd8d..0000000
+--- a/CustomCampaigns/HarmonyPatches/CampaignFlowCoordinatorHandleMissionSelectionNavigationControllerDidPressPlayButtonPatch.cs
++++ /dev/null
+@@ -1,62 +0,0 @@
+-﻿using CustomCampaigns.Campaign.Missions;
+-using CustomCampaigns.Managers;
+-using HarmonyLib;
+-using HMUI;
+-using IPA.Utilities;
+-using UnityEngine;
+-using static MenuLightsPresetSO;
+-
+-namespace CustomCampaigns.HarmonyPatches
+-{
+-    [HarmonyPatch(typeof(CampaignFlowCoordinator), "HandleMissionSelectionNavigationControllerDidPressPlayButton")]
+-    class CampaignFlowCoordinatorHandleMissionSelectionNavigationControllerDidPressPlayButtonPatch
+-    {
+-        private static MenuLightsPresetSO baseObjectiveLightsPreset = null;
+-        private static MenuLightsPresetSO customObjectiveLights = null;
+-
+-        public static bool Prefix(MissionSelectionNavigationController viewController, CampaignFlowCoordinator __instance)
+-        {
+-            MissionDataSO missionData = viewController.selectedMissionNode.missionData;
+-            MissionHelpSO missionHelp = missionData.missionHelp;
+-            if (baseObjectiveLightsPreset == null)
+-            {
+-                baseObjectiveLightsPreset = __instance.GetField<MenuLightsPresetSO, CampaignFlowCoordinator>("_newObjectiveLightsPreset");
+-            }
+-            customObjectiveLights = baseObjectiveLightsPreset;
+-
+-            CustomMissionHelpSO customMissionHelp = missionHelp as CustomMissionHelpSO;
+-            if (customMissionHelp != null)
+-            {
+-                MissionInfo missionInfo = (missionHelp as CustomMissionHelpSO).missionInfo;
+-                if (missionInfo.lightColor != null)
+-                {
+-                    customObjectiveLights = UnityEngine.Object.Instantiate(baseObjectiveLightsPreset);
+-
+-                    SimpleColorSO color = ScriptableObject.CreateInstance<SimpleColorSO>();
+-                    color.SetColor(new Color(missionInfo.lightColor.r, missionInfo.lightColor.g, missionInfo.lightColor.b));
+-                    foreach (LightIdColorPair pair in customObjectiveLights.lightIdColorPairs)
+-                    {
+-                        pair.baseColor = color;
+-                    }
+-                    __instance.SetField("_newObjectiveLightsPreset", customObjectiveLights);
+-                }
+-            }
+-
+-            if (CustomCampaignManager.isCampaignLevel)
+-            {
+-                __instance.GetField<MenuLightsManager, CampaignFlowCoordinator>("_menuLightsManager").SetColorPreset(customObjectiveLights, true);
+-                MissionHelpViewController missionHelpViewController = __instance.GetField<MissionHelpViewController, CampaignFlowCoordinator>("_missionHelpViewController");
+-                missionHelpViewController.Setup(missionHelp);
+-                __instance.InvokeMethod<object, CampaignFlowCoordinator>("PresentViewController", missionHelpViewController, null, ViewController.AnimationDirection.Horizontal, false);
+-                return false;
+-            }
+-
+-            return true;
+-        }
+-
+-        public static void Postfix(CampaignFlowCoordinator __instance)
+-        {
+-            __instance.SetField("_newObjectiveLightsPreset", baseObjectiveLightsPreset);
+-        }
+-    }
+-}
+diff --git a/CustomCampaigns/HarmonyPatches/MissionSelectionMapViewControllerHandleMissionNodeSelectionManagerDidSelectMissionNodePatch.cs b/CustomCampaigns/HarmonyPatches/MissionSelectionMapViewControllerHandleMissionNodeSelectionManagerDidSelectMissionNodePatch.cs
+deleted file mode 100644
+index 5cae24a..0000000
+--- a/CustomCampaigns/HarmonyPatches/MissionSelectionMapViewControllerHandleMissionNodeSelectionManagerDidSelectMissionNodePatch.cs
++++ /dev/null
+@@ -1,27 +0,0 @@
+-﻿using CustomCampaigns.Campaign.Missions;
+-using HarmonyLib;
+-using IPA.Utilities;
+-using System;
+-
+-namespace CustomCampaigns.HarmonyPatches
+-{
+-    [HarmonyPatch(typeof(MissionSelectionMapViewController), "HandleMissionNodeSelectionManagerDidSelectMissionNode")]
+-    class MissionSelectionMapViewControllerHandleMissionNodeSelectionManagerDidSelectMissionNodePatch
+-    {
+-        static bool Prefix(MissionNodeVisualController missionNodeVisualController, MissionSelectionMapViewController __instance, SongPreviewPlayer ____songPreviewPlayer)
+-        {
+-            if (missionNodeVisualController.missionNode.missionData is CustomMissionDataSO)
+-            {
+-                __instance.SetField("_selectedMissionNode", missionNodeVisualController.missionNode);
+-                BeatmapLevel beatmapLevel = (missionNodeVisualController.missionNode.missionData as CustomMissionDataSO).beatmapLevel;
+-                if (beatmapLevel != null)
+-                {
+-                    __instance.InvokeMethod<object, MissionSelectionMapViewController>("SongPlayerCrossfadeToLevelAsync", beatmapLevel);
+-                }
+-                __instance.GetField<Action<MissionSelectionMapViewController, MissionNode>, MissionSelectionMapViewController>("didSelectMissionLevelEvent")?.Invoke(__instance, missionNodeVisualController.missionNode);
+-                return false;
+-            }
+-            return true;
+-        }
+-    }
+-}
