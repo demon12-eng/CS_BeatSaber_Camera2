@@ -112,6 +112,9 @@ namespace Camera2.Behaviours {
 			viewportCamera.useOcclusionCulling = false;
 			// Render after all the Cam2 cameras so the views are up to date
 			viewportCamera.depth = 10000;
+			// Otherwise its size (And with that the size of the canvas) would be the one of the HMD
+			viewportCamera.stereoTargetEye = StereoTargetEyeMask.None;
+			DesktopRenderScale.Register(viewportCamera);
 
 			var cameraData = viewportCamera.GetUniversalAdditionalCameraData();
 			cameraData.renderType = CameraRenderType.Base;
@@ -152,8 +155,10 @@ namespace Camera2.Behaviours {
 		}
 
 		void OnDestroy() {
-			if(viewportCamera != null)
+			if(viewportCamera != null) {
+				DesktopRenderScale.Unregister(viewportCamera);
 				Destroy(viewportCamera.gameObject);
+			}
 		}
 
 		public CameraDesktopView AddNewView() {
@@ -185,11 +190,18 @@ namespace Camera2.Behaviours {
 
 		const float grabbersize = 25;
 
+		static readonly System.Collections.Generic.List<CameraDesktopView> activeViews = new System.Collections.Generic.List<CameraDesktopView>();
+
 		CameraDesktopView GetViewAtPoint(Vector2 point, ref CamAction actionAtPoint) {
+			var screenSize = new Vector2(Screen.width, Screen.height);
+
+			// Runs whenever the mouse moves, so not allocating a new array for it every time
+			GetComponentsInChildren(false, activeViews);
+
 			// This should already be sorted in the correct order
-			foreach(var camScreen in GetComponentsInChildren<CameraDesktopView>(false).Reverse()) {
+			for(var i = activeViews.Count; i-- != 0; ) {
+				var camScreen = activeViews[i];
 				// The canvas is not an overlay, so the RectTransforms are in world space - Work out the screen rect from the anchors
-				var screenSize = new Vector2(Screen.width, Screen.height);
 				var d = new Rect(
 					Vector2.Scale(camScreen.rekt.anchorMin, screenSize),
 					Vector2.Scale(camScreen.rekt.anchorMax - camScreen.rekt.anchorMin, screenSize)
@@ -262,7 +274,7 @@ namespace Camera2.Behaviours {
 
 			// This doesnt really belong here.....
 			var curRes = new Vector2(Screen.width, Screen.height);
-			if(lastScreenRes != Vector2.zero) {
+			if(lastScreenRes != Vector2.zero && lastScreenRes != curRes) {
 				foreach(var c in CamManager.cams)
 					c.Value.UpdateRenderTextureAndView();
 			}
@@ -292,10 +304,10 @@ namespace Camera2.Behaviours {
 
 				if(targetCam != pCam) {
 					if(targetCam != null)
-						targetCam.cam.PrepareMiddlewaredRender(true);
+						targetCam.cam.RequestRender();
 
 					if(pCam != null)
-						pCam.cam.PrepareMiddlewaredRender(true);
+						pCam.cam.RequestRender();
 				}
 
 				if(possibleAction == CamAction.Resize_BR || possibleAction == CamAction.Resize_TL) {
@@ -319,7 +331,6 @@ namespace Camera2.Behaviours {
 					);
 				}
 
-				GL.Clear(true, true, Color.black);
 				if(finished)
 					currentAction = CamAction.None;
 			}
