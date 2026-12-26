@@ -68,7 +68,7 @@ This downloads the new reference assemblies, builds the mod and lists everything
 
 ## Version 0.7.1, not tested in the game yet
 
-The owner's 1.47.0 folder still has 0.7.0, which works. 0.7.1 only makes the camera cheaper:
+The Steam folder keeps 0.7.0, which works. 0.7.1 is only in the separate SaberDock instance, see `TODO.md`. 0.7.1 only makes the camera cheaper:
 
 - The finished image goes straight to its own texture (`Cam2.displayTexture`) instead of being copied back into the one the camera renders to. That saves one full-screen copy per camera and frame, and resolving the AA a second time.
 - `GameObject.Find` goes through the entire scene. It ran twice per frame and camera for a whole song on modded maps without a player track, and once per frame for an attached camera without its target. Now at most 10 times a second (`Utils/SceneSearch.cs`).
@@ -119,11 +119,13 @@ Started on 2026-12-25, after the owner was happy with 1.47.
 - It should install only our own builds of the mods. Mods are rewritten or reused where their licence allows it, so that a game update does not depend on other people.
 - It is in the sibling folder `..\bs-manager`, branch `main-own`, public at https://github.com/demon12-eng/bs-manager, working name SaberDock. It installs our own mod builds from `dist\source-mods` and `bin`, packed by its `pnpm run catalogue`. Start with its `docs\HANDOFF.md`.
 - It kept the Electron and TypeScript code of the original. The reasons are in its `docs\OWN-PLAN.md`.
-- Not used on a real game folder yet.
+- Installed on the main PC on 2026-12-25 with a separate, full copy of the 1.47.0 game (41 GB, no links to Steam). It finds that copy. Starting the game from it is not tested yet.
 
 ## Next steps
 
-1. Run the tests above in the game.
+Open work and the rules for testing are in [TODO.md](TODO.md).
+
+1. Run the tests above in the SaberDock instance, not in the Steam folder.
 2. The song menu freeze is fixed, and custom levels, Chroma and the camera work (confirmed by the owner on 2026-12-25). The old sabers Mechanica and Ninja work too. Chroma with the light fix is queued in `IPA\Pending` and not tested yet; the previous DLL is in `before-chroma-light-fix`. Chroma and NoodleExtensions were replaced with corrected builds before the first launch. The owner approved our own BeatLeader build, because the latest official one (0.10.666) is for 1.45. It is unknown whether the server accepts its scores. Replace it once an official 1.47 build exists; to remove it, delete `Plugins\BeatLeader.dll`.
 3. Consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
 
