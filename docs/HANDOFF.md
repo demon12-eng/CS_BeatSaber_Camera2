@@ -24,7 +24,7 @@ Background and sources: [RESEARCH.md](RESEARCH.md).
 - The checker finds nothing broken on 1.46.0 or on the real 1.47.0 game files.
 - Source builds of the missing mods exist in `dist\source-mods` (git-ignored, with `REPORT.md`). Installed from there on 2026-12-25, not launched yet: CustomJSONData, Heck, Chroma, NoodleExtensions, JDFixer, BetterSongList, PlaylistManager, BeatLeader (with Reactive 2.0.0 and Yoga), Tweaks55 (no debris or particles, settings from 1.40.8). The others are not installed.
 - BSIPA, the official mods and our Camera2 are installed in the 1.47.0 game folder. First working session on 2026-12-25: menu and songs run, ScoreSaber uploaded scores, all 16 of our hooks loaded, 2 cameras were created and our mod logged no errors. The owner confirmed that the camera works and uses their existing settings, which were already in the 1.47.0 folder. The detailed tests below have not been done.
-- Published as a public fork on GitHub. Commit with the no-reply address that is set in this clone (`git config user.email`), never with a private one.
+- Published on 2026-12-25 as a public fork: https://github.com/demon12-eng/CS_BeatSaber_Camera2 (`main`, remote `origin`). Push only `main`: old local `worktree-agent-*` branches contain a private address. Commit with the no-reply address that is set in this clone (`git config user.email`), never with a private one.
 
 ## Building
 
@@ -49,7 +49,7 @@ This downloads the new reference assemblies, builds the mod and lists everything
 
 - Add `-Refresh` once BSML or another dependency has a release for the new version.
 - It cannot see changed behaviour behind an unchanged signature, GameObject and scene names, shaders or menu layouts. Those need a test in the game.
-- `.github/workflows/build.yml` runs the build and the check on GitHub. It has never run there yet.
+- `.github/workflows/build.yml` runs the build and the check on GitHub. It passed for both versions on 2026-12-25 and keeps the built mod as an artifact.
 
 ## Where game updates are handled
 
@@ -117,7 +117,7 @@ Started on 2026-12-25, after the owner was happy with 1.47.
 
 - Our own version of BS Manager, based on https://github.com/Zagrios/bs-manager (GPL-3.0, TypeScript). A rewrite in Rust or another language is fine if it is worth it.
 - It should install only our own builds of the mods. Mods are rewritten or reused where their licence allows it, so that a game update does not depend on other people.
-- It is in the sibling folder `..\bs-manager`, branch `main-own`, working name SaberDock. It installs our own mod builds from `dist\source-mods` and `bin`, packed by its `pnpm run catalogue`. Start with its `docs\HANDOFF.md`.
+- It is in the sibling folder `..\bs-manager`, branch `main-own`, public at https://github.com/demon12-eng/bs-manager, working name SaberDock. It installs our own mod builds from `dist\source-mods` and `bin`, packed by its `pnpm run catalogue`. Start with its `docs\HANDOFF.md`.
 - It kept the Electron and TypeScript code of the original. The reasons are in its `docs\OWN-PLAN.md`.
 - Not used on a real game folder yet.
 
