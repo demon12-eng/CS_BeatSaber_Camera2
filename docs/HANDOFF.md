@@ -1,0 +1,78 @@
+# Handoff
+
+Start here when continuing this project in a new session or on another computer.
+
+## Goal
+
+A fork of [Camera2](https://github.com/kinsi55/CS_BeatSaber_Camera2) that behaves like the original, runs on Beat Saber 1.47, and is cheap to update for later game versions. The owner also wants as many of their 1.40.8 mods as possible on 1.47. Camera2, SongCore and ScoreSaber are required.
+
+## Decisions
+
+| Decision | Reason |
+|---|---|
+| Build on the BeatSaber-Latest-Modpack port instead of rewriting | It was the strongest of the existing 1.46/1.47 ports. MIT licence, history kept |
+| Do not fork or rewrite BSIPA | 4.3.8 is verified for 1.47.0 and other mods depend on it |
+| Keep BSIPA calls in few places | The unreleased version 5 renames its namespaces |
+| Official mod builds first, source builds second, no prebuilt DLLs from unofficial forks | Safety |
+| Never commit `game/`, `refs/` or `dist/` | They contain game files or other people's binaries |
+
+Background and sources: [RESEARCH.md](RESEARCH.md).
+
+## Status (2026-12-25)
+
+- Done: rendering work for URP, merged into `main`. Builds for 1.46.0 and 1.47.0.
+- In progress: hooks that fail safely (`Compat/`), and a checker for new game versions (`tools/CompatCheck`).
+- BSIPA and the official mods are installed in the 1.47.0 game folder. **The game has not been launched with them yet.**
+- **Our Camera2 has never been run in the game.** It is not installed yet.
+- Nothing has been pushed. No fork exists on GitHub yet.
+
+## Building
+
+Needs the .NET 9 SDK and PowerShell 7. No game install is needed.
+
+```powershell
+tools\setup-refs.ps1 -GameVersion 1.47.0
+tools\build.ps1 -GameVersion 1.47.0 -Configuration Release
+```
+
+The result is `bin\1.47.0\Release\Final\Plugins\Camera2.dll`. Always build with `build.ps1`: it sets options without which a restore can hang for minutes.
+
+`tools\get-mods.ps1` downloads official BeatMods releases with their dependencies and checks their hashes.
+
+## Mods from the 1.40.8 setup
+
+- **Installed on 1.47.0:** BSIPA, SongCore, ScoreSaber 3.5.7 (from its GitHub releases), SiraUtil, SiraLocalizer, BSML, BS Utils, Counters+, HitScoreVisualizer, CustomSabersLite, PracticePlugin, IntroSkip, BeatSaverUpdater, BeatSaviorUI, HitsoundTweaks, Particle Overdrive, LeaderboardCore, SongRankedBadge, WhyIsThereNoLeaderboard, KeepMyOverridesPls, CameraUtils, AssetBundleLoadingTools and shared libraries.
+- **Need compiling** (`modpack` branches of the BeatSaber-Latest-Modpack organisation): BeatLeader, BetterSongList, BetterSort, BetterSongList-PlayCount, BetterSongSearch, PlaylistManager, BeatSaverDownloader, BeatSaverVoting, MappingExtensions, JDFixer, BetterPause, SongChartVisualizer, Tweaks55, AccSaber. Waiting for the owner's approval. A self-built BeatLeader may not be allowed to submit scores.
+- **Uncertain:** CustomJSONData (official 1.46.0 build), Heck, Chroma, NoodleExtensions, Vivify (official builds stop at 1.44.1).
+- **No 1.47 version found:** SongPlayHistory, TimeSyncStutterFix, AutoPauseStealth.
+
+## Pitfalls
+
+- BSIPA compares `BeatSaberVersion.txt` with the game version. If they differ, it moves all of `Plugins` to `Old <version> Plugins` on launch. The 1.47.0 folder had a stale file, which was corrected.
+- BSIPA refuses to load mods if the game folder contains `.url` files or unexpected `.ini` files.
+- URP never calls `OnRenderImage` and ignores `depthTextureMode`. An exception in a render callback aborts the whole frame, headset included.
+- The game writes VR Resolution and Anti Aliasing to the shared URP asset, so they affect every camera. `DesktopRenderScale` undoes that for ours.
+
+## First test of Camera2
+
+Logs are in `Logs\_latest.log` in the game folder.
+
+1. Desktop shows the smoothed first person view. The headset looks normal in both eyes.
+2. VR Resolution 0.7, then 1.5: the headset changes, the desktop does not. With in-game anti aliasing off, desktop edges stay smooth.
+3. A song with walls: no flicker in the headset at the first wall. Walls are transparent on the desktop only.
+4. Bloom looks alike on desktop and headset.
+5. A positionable camera: preview visible from both sides, and hover, grab and resize work.
+6. Transparency threshold around 30 with forced depth texture, layered over a second camera: dark objects stay solid. This is the least certain code.
+7. An FPS limit of 30, switching cameras and scenes: no stale or black image.
+8. Resizing and minimising the window, changing AA and render scale repeatedly: no black views, no growing video memory.
+9. Deleting a camera's json and pressing Ctrl+Shift+F1 removes the camera without an error.
+10. FPFC mode, and starting the headset after the game.
+
+## Next steps
+
+1. First launch with the official mods only, then read the log.
+2. Merge the hooks and checker branches, build, install Camera2, run the tests above.
+3. Build the missing mods, if approved.
+4. Create the GitHub fork (needs `gh auth login`), then consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
+
+Paths and access details for the owner's computers are in `LOCAL.md` in the repository root, which git ignores.
