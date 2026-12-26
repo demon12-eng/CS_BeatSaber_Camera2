@@ -1,9 +1,11 @@
 ﻿using BeatSaberMarkupLanguage.Util;
+using Camera2.Compat;
 using Camera2.Managers;
-using Camera2.Middlewares;
 using Camera2.Utils;
 using HarmonyLib;
 using IPA;
+using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -33,15 +35,39 @@ namespace Camera2 {
 			Log = logger;
 
 			Log.Info("Camera2 loaded");
-			LoadShaders();
+			Try("Loading shaders", LoadShaders);
 		}
 
 		internal static void LoadShaders() {
 			void LoadNormalShaders(AssetBundle bundle) {
-				ShaderMat_LuminanceKey = new Material(bundle.LoadAsset<Shader>("luminancekey.shader"));
-				ShaderMat_Outline = new Material(bundle.LoadAsset<Shader>("texouline.shader"));
-				Shader_VolumetricBlit = bundle.LoadAsset<Shader>("volumetricblit.shader");
+				if(bundle == null)
+					throw new Exception("The AssetBundle could not be loaded");
+
+				var broken = new List<string>();
+
+				Shader Load(string name) {
+					var shader = bundle.LoadAsset<Shader>(name);
+
+					if(shader == null)
+						broken.Add($"{name} (Missing)");
+					else if(!shader.isSupported)
+						broken.Add($"{name} (Unsupported)");
+
+					return shader;
+				}
+
+				Material LoadMaterial(string name) {
+					var shader = Load(name);
+					return shader == null ? null : new Material(shader);
+				}
+
+				ShaderMat_LuminanceKey = LoadMaterial("luminancekey.shader");
+				ShaderMat_Outline = LoadMaterial("texouline.shader");
+				Shader_VolumetricBlit = Load("volumetricblit.shader");
 				bundle.Unload(false);
+
+				if(broken.Count > 0)
+					Log.Error($"Some shaders do not work with Unity {Application.unityVersion}: {string.Join(", ", broken)}");
 			}
 
 #if !DEV
@@ -52,32 +78,62 @@ namespace Camera2 {
 #endif
 		}
 
+		/// <summary>
+		/// Runs one part of the startup so that a failure in it doesnt take everything after it down as well.
+		/// Needs to be its own method, as missing types already throw when the method that uses them is entered
+		/// </summary>
+		static void Try(string what, Action action) {
+			try {
+				action();
+			} catch(Exception ex) {
+				Log.Error($"{what} failed: {ex.GetBaseException().Message}");
+				Log.Error(ex);
+			}
+		}
+
 		[OnStart]
 		public void OnApplicationStart() {
 			harmony = new Harmony("Kinsi55.BeatSaber.Cam2");
-			harmony.PatchAll(Assembly.GetExecutingAssembly());
 
-			MovementScriptManager.LoadMovementScripts();
+			GamePatches.Apply(harmony);
+			Try("Creating the compatibility report", CompatReport.Log);
+
+			Try("Loading movement scripts", LoadMovementScripts);
 			//GlobalFPSCap.Init();
 
-			SceneManager.activeSceneChanged += SceneUtil.OnActiveSceneChanged;
+			Try("Watching for scene changes", WatchScenes);
 
 			// Marinate the Reflection stuff off-thread so the loading of cameras later is less blocking
 			Task.Run(() => {
-				ModmapExtensions.Reflect();
-				CustomNotesUtil.Reflect();
-				if(ScoresaberUtil.Reflect())
-					SDK.ReplaySources.Register(new ScoresaberUtil.SSReplaySource());
+				Try("SongCore integration", SongCoreCompat.Reflect);
+				Try("CustomNotes integration", CustomNotesUtil.Reflect);
+				Try("ScoreSaber integration", RegisterScoreSaber);
 			});
 
+			Try("Waiting for the menu", WatchMenu);
+		}
+
+		static void LoadMovementScripts() => MovementScriptManager.LoadMovementScripts();
+
+		static void WatchScenes() => SceneManager.activeSceneChanged += SceneUtil.OnActiveSceneChanged;
+
+		static void RegisterScoreSaber() {
+			if(ScoresaberUtil.Reflect())
+				SDK.ReplaySources.Register(new ScoresaberUtil.SSReplaySource());
+		}
+
+		static void WatchMenu() {
 			MainMenuAwaiter.MainMenuInitializing += delegate {
-				UI.SpaghettiUI.Init();
+				Try("Startup fallback", CameraStartup.RunIfHookDoesnt);
+				Try("Adding the settings to the menu", InitUI);
 			};
 		}
 
+		static void InitUI() => UI.SpaghettiUI.Init();
+
 		[OnExit]
 		public void OnApplicationQuit() {
-			harmony.UnpatchSelf();
+			harmony?.UnpatchSelf();
 		}
 	}
 

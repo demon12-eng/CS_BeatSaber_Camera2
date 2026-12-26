@@ -3,18 +3,18 @@
 	"id": "Camera2",
 	"name": "Camera2",
 	"author": "Kinsi55",
-	"version": "0.6.119+modpack.1",
+	"version": "0.7.0",
 	"description": "If Camera Plus is so good, why is there no Camera Plus 2?",
-	"gameVersion": "1.46.0",
+	"gameVersion": "1.47.0",
 	"dependsOn": {
-		"BSIPA": "^4.3.5",
-		"BeatSaberMarkupLanguage": "^1.12.2"
+		"BSIPA": "^4.3.8",
+		"BeatSaberMarkupLanguage": "^1.14.3"
 	},
 	"loadAfter": [
 		"ScoreSaber",
 		"SongCore",
 		"SiraUtil",
-		"Noodle Extensions",
+		"NoodleExtensions",
 		"MappingExtensions",
 		"CustomNotes"
 	],

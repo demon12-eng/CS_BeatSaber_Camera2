@@ -1,20 +1,22 @@
-﻿using Camera2.Managers;
+﻿using Camera2.Compat;
+using Camera2.Managers;
 using HarmonyLib;
-using IPA.Loader;
-using IPA.Utilities;
-using System;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 
 namespace Camera2.HarmonyPatches {
+	// Only applied when SiraUtil is installed (See GamePatches)
 	[HarmonyPatch]
 	static class HookFPFCToggle {
 		public static Transform fpfcTransform { get; private set; } = null;
 		public static bool isInFPFC => toggledIntoFPFC && fpfcTransform && fpfcTransform.gameObject && fpfcTransform.gameObject.activeInHierarchy;
 		static bool toggledIntoFPFC = false;
 
-		public static bool foundSiraToggle { get; private set; } = false;
+		public static bool foundSiraToggle => GamePatches.IsApplied(nameof(HookFPFCToggle));
+
+		// SiraUtil moves the camera locally, below the room offset
+		public static readonly bool isSiraSettingLocalPostionYes = Mods.IsInstalled("SiraUtil");
 
 		public static void SetFPFCActive(Transform transform, bool isActive = true) {
 			fpfcTransform = transform;
@@ -23,6 +25,7 @@ namespace Camera2.HarmonyPatches {
 			ScenesManager.ActiveSceneChanged();
 		}
 
+		[HarmonyWrapSafe]
 		static void Postfix(MonoBehaviour __instance, MethodBase __originalMethod) {
 			var allowInput = __originalMethod.Name == "Activate";
 
@@ -39,38 +42,34 @@ namespace Camera2.HarmonyPatches {
 			SetFPFCActive(__instance.transform, allowInput);
 		}
 
-		static PluginMetadata SiraUtilSimpleCameraController = PluginManager.GetPluginFromId("SiraUtil");
-		//TODO: remove next version
-		public static readonly bool isSiraSettingLocalPostionYes = SiraUtilSimpleCameraController != null && SiraUtilSimpleCameraController.HVersion > new Hive.Versioning.Version("3.0.5");
-
-		static bool Prepare() => SiraUtilSimpleCameraController != null;
-
-		[HarmonyTargetMethods]
 		static IEnumerable<MethodBase> TargetMethods() {
 			// SiraUtil toggles FPFC through its CameraController since the URP update
-			var x = SiraUtilSimpleCameraController.Assembly.GetType("SiraUtil.Tools.FPFC.CameraController");
+			var x = Mods.GetType("SiraUtil", "SiraUtil.Tools.FPFC.CameraController");
 
-			var activate = x?.GetMethod("Activate", BindingFlags.NonPublic | BindingFlags.Instance);
-			var deactivate = x?.GetMethod("Deactivate", BindingFlags.NonPublic | BindingFlags.Instance);
+			var activate = x?.GetMethod("Activate", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
+			var deactivate = x?.GetMethod("Deactivate", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
 
-			foundSiraToggle = activate != null && deactivate != null;
-
-			if(!foundSiraToggle)
+			// Only one of them would leave us stuck in / out of FPFC
+			if(activate == null || deactivate == null)
 				yield break;
 
 			yield return activate;
 			yield return deactivate;
 		}
+	}
 
-		[HarmonyPatch(typeof(FirstPersonFlyingController), nameof(FirstPersonFlyingController.OnEnable))]
-		static class HookBasegameFPFC {
-			static void Postfix(Camera ____camera) {
-				if(!foundSiraToggle)
-					SetFPFCActive(____camera.transform);
-			}
+	[HarmonyPatch(typeof(FirstPersonFlyingController), nameof(FirstPersonFlyingController.OnEnable))]
+	static class HookBasegameFPFC {
+		[HarmonyWrapSafe]
+		static void Postfix(MonoBehaviour __instance) {
+			if(HookFPFCToggle.foundSiraToggle)
+				return;
+
+			var camera = GameInternals.fpfcCamera.Get(__instance);
+
+			if(camera != null)
+				HookFPFCToggle.SetFPFCActive(camera.transform);
 		}
-
-		static Exception Cleanup(Exception ex) => null;
 	}
 
 //	[HarmonyPatch]

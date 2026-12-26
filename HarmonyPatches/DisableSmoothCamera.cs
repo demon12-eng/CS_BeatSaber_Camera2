@@ -1,8 +1,7 @@
 ﻿using HarmonyLib;
-using System.Collections.Generic;
-using System.Reflection;
 
 namespace Camera2.HarmonyPatches {
+	// See also GameInternals.DisableSmoothCamera
 	[HarmonyPatch(typeof(SmoothCamera), nameof(SmoothCamera.OnEnable))]
 	static class DisableSmoothCamera {
 		static bool Prefix() {

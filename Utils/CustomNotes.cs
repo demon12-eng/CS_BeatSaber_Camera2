@@ -1,5 +1,4 @@
-﻿using HarmonyLib;
-using System;
+﻿using Camera2.Compat;
 using System.Reflection;
 
 namespace Camera2.Utils {
@@ -7,11 +6,10 @@ namespace Camera2.Utils {
 		static PropertyInfo LayerUtils_HMDOnly;
 
 		public static void Reflect() {
-			LayerUtils_HMDOnly = IPA.Loader.PluginManager.GetPluginFromId("CustomNotes")?
-				.Assembly.GetType("CustomNotes.Utilities.Configuration")?
+			LayerUtils_HMDOnly = Mods.GetType("CustomNotes", "CustomNotes.Utilities.Configuration")?
 				.GetProperty("HmdOnlyEnabled", BindingFlags.Public | BindingFlags.Static);
 		}
 
-		public static bool HasHMDOnlyEnabled() => LayerUtils_HMDOnly != null && (bool)LayerUtils_HMDOnly.GetValue(null);
+		public static bool HasHMDOnlyEnabled() => LayerUtils_HMDOnly?.GetValue(null) is bool enabled && enabled;
 	}
 }
