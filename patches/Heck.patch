@@ -149,27 +149,6 @@ index a29d08c..eb2a1cb 100644
      {
          if (_config.NoteColoringDisabled)
          {
-diff --git a/Directory.Build.props b/Directory.Build.props
-new file mode 100644
-index 0000000..45942d5
---- /dev/null
-+++ b/Directory.Build.props
-@@ -0,0 +1,15 @@
-+<Project>
-+  <!-- Local build only: replaces LunaBSMod.Tasks 1.1.0 (login-only feed) with what its public source sets for configuration Release-1.46.0. -->
-+  <PropertyGroup>
-+    <DefineConstants>$(DefineConstants);RELEASE;V1_46_0;LATEST</DefineConstants>
-+    <GameVersion>1.47.0</GameVersion>
-+    <DebugType>portable</DebugType>
-+    <Optimize>true</Optimize>
-+    <BSMTProjectType>BSIPA</BSMTProjectType>
-+    <GenerateManifest>true</GenerateManifest>
-+  </PropertyGroup>
-+  <ItemDefinitionGroup>
-+    <Reference Private="False" />
-+    <ProjectReference Private="False" />
-+  </ItemDefinitionGroup>
-+</Project>
 diff --git a/Heck/Heck.csproj b/Heck/Heck.csproj
 index b3e369d..ceb6bc2 100644
 --- a/Heck/Heck.csproj
@@ -185,6 +164,67 @@ index b3e369d..ceb6bc2 100644
      <PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.354"/>
    </ItemGroup>
  </Project>
+diff --git a/Heck/SettingsSetter/SettingsSetterViewController.cs b/Heck/SettingsSetter/SettingsSetterViewController.cs
+index c1974fe..2faed96 100644
+--- a/Heck/SettingsSetter/SettingsSetterViewController.cs
++++ b/Heck/SettingsSetter/SettingsSetterViewController.cs
+@@ -46,6 +46,7 @@ internal class SettingsSetterViewController : BSMLResourceViewController, IPlayV
+     private BSMLParser _bsmlParser = null!;
+ #if !PRE_V1_40_8
+     private SettingsManager _settingsManager = null!;
++    private SettingsApplicatorSO _settingsApplicator = null!;
+ #elif V1_37_1
+     private GraphicSettingsHandler _graphicSettingsHandler = null!;
+ #else
+@@ -465,6 +466,7 @@ internal class SettingsSetterViewController : BSMLResourceViewController, IPlayV
+             _settingsManager.settings.quality.burnMarkTrails = _modifiedMainSettings.BurnMarkTrailsEnabled;
+             _settingsManager.settings.quality.screenDisplacementEffects = _modifiedMainSettings.ScreenDisplacementEffectsEnabled;
+             _settingsManager.settings.quality.maxShockwaveParticles = _modifiedMainSettings.MaxShockwaveParticles;
++            ApplyMainSettings();
+ #elif V1_37_1
+             PerformancePresetOverride.SettingsOverride = _modifiedMainSettings;
+ #else
+@@ -534,6 +536,7 @@ internal class SettingsSetterViewController : BSMLResourceViewController, IPlayV
+         _settingsManager.settings.quality.burnMarkTrails = _cachedMainSettings.BurnMarkTrailsEnabled;
+         _settingsManager.settings.quality.screenDisplacementEffects = _cachedMainSettings.ScreenDisplacementEffectsEnabled;
+         _settingsManager.settings.quality.maxShockwaveParticles = _cachedMainSettings.MaxShockwaveParticles;
++        ApplyMainSettings();
+ #else
+         _mainSettings.mirrorGraphicsSettings.value = _cachedMainSettings.MirrorGraphicsSettings;
+         _mainSettings.mainEffectGraphicsSettings.value = _cachedMainSettings.MainEffectGraphicsSettings;
+@@ -549,6 +552,16 @@ internal class SettingsSetterViewController : BSMLResourceViewController, IPlayV
+ #endif
+     }
+ 
++#if !PRE_V1_40_8
++    // The game only applies these while the gameplay scenes load, which can be after the lights of the environment
++    // woke up. They pick real bloom or their own glow sprites at that point, and with the wrong choice the sprites
++    // keep the color of the prefab for the whole song. SceneType.Menu because that is the scene we are still in.
++    private void ApplyMainSettings()
++    {
++        _settingsApplicator.ApplyGraphicSettings(in _settingsManager.settings, SceneType.Menu);
++    }
++#endif
++
+     [UsedImplicitly]
+     [Inject]
+     private void Construct(
+@@ -559,6 +572,7 @@ internal class SettingsSetterViewController : BSMLResourceViewController, IPlayV
+ #endif
+ #if !PRE_V1_40_8
+         SettingsManager settingsManager,
++        SettingsApplicatorSO settingsApplicator,
+ #elif V1_37_1
+         GraphicSettingsHandler graphicSettingsHandler,
+ #endif
+@@ -574,6 +588,7 @@ internal class SettingsSetterViewController : BSMLResourceViewController, IPlayV
+ #endif
+ #if !PRE_V1_40_8
+         _settingsManager = settingsManager;
++        _settingsApplicator = settingsApplicator;
+ #elif V1_37_1
+         _graphicSettingsHandler = graphicSettingsHandler;
+ #else
 diff --git a/NoodleExtensions/HarmonyPatches/ObjectProcessing/ProcessNotesNoodleDataInTimeRow.cs b/NoodleExtensions/HarmonyPatches/ObjectProcessing/ProcessNotesNoodleDataInTimeRow.cs
 index 91c3123..f378e6c 100644
 --- a/NoodleExtensions/HarmonyPatches/ObjectProcessing/ProcessNotesNoodleDataInTimeRow.cs
