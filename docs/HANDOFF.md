@@ -22,7 +22,7 @@ Background and sources: [RESEARCH.md](RESEARCH.md).
 
 - Done and merged into `main`: rendering work for URP, fail-safe game hooks (`Compat/`), and a checker for new game versions (`tools/CompatCheck`).
 - The checker finds nothing broken on 1.46.0 or on the real 1.47.0 game files.
-- Source builds of the missing mods exist in `dist\source-mods` (git-ignored, with `REPORT.md`). Installed from there on 2026-12-25, not launched yet: CustomJSONData, Heck, Chroma, NoodleExtensions, JDFixer, BetterSongList, PlaylistManager, BeatLeader (with Reactive 2.0.0 and Yoga 3.2.1). The others are not installed.
+- Source builds of the missing mods exist in `dist\source-mods` (git-ignored, with `REPORT.md`). Installed from there on 2026-12-25, not launched yet: CustomJSONData, Heck, Chroma, NoodleExtensions, JDFixer, BetterSongList, PlaylistManager, BeatLeader (with Reactive 2.0.0 and Yoga), Tweaks55 (no debris or particles, settings from 1.40.8). The others are not installed.
 - BSIPA, the official mods and our Camera2 are installed in the 1.47.0 game folder. First working session on 2026-12-25: menu and songs run, ScoreSaber uploaded scores, all 16 of our hooks loaded, 2 cameras were created and our mod logged no errors. The owner confirmed that the camera works and uses their existing settings, which were already in the 1.47.0 folder. The detailed tests below have not been done.
 - Nothing has been pushed. No fork exists on GitHub yet.
 
@@ -68,6 +68,8 @@ This downloads the new reference assemblies, builds the mod and lists everything
 
 ## Pitfalls
 
+- **Check the libraries too, not only the mods.** BeatMods lists BeatSaberPlaylistsLib 1.7.2 for 1.47.0, but it is broken there: opening the custom songs froze the menu (`MissingMethodException: BeatmapLevelPack..ctor`). Fixed with 1.7.3+modpack.1, built from the `modpack` branch of BeatSaber-Latest-Modpack/BeatSaberPlaylistsLib. Run CompatCheck on every DLL in `Libs` and `Plugins` before a launch.
+- **CompatCheck does not see native DLLs.** BeatMods also has an older `yoga.dll` under the same version 3.2.1. It lacks 21 functions that Reactive 2.0.0 needs, which broke the BeatLeader settings (`EntryPointNotFoundException`). Use the `yoga.dll` from the official BeatLeader 0.10.666 zip.
 - `IPA.exe -n` first restores the newest backup in `IPA\Backups`, even one from an older game version. On 2026-12-25 that put an old `UnityEngine.CoreModule.dll` into 1.47.0 and the game crashed in `mono-2.0-bdwgc.dll` before any mod loaded. After a game update, move old backups away first, or pass `--no-revert`. If it happens anyway, restore the file through "Verify integrity of game files" in Steam.
 - Sign of mismatched game files: `Player.log` starts with many "Unable to find type [UnityEngine.CoreModule.dll]" lines.
 - BSIPA compares `BeatSaberVersion.txt` with the game version. If they differ, it moves all of `Plugins` to `Old <version> Plugins` on launch. The 1.47.0 folder had a stale file, which was corrected.
@@ -97,7 +99,7 @@ Logs are in `Logs\_latest.log` in the game folder.
 ## Next steps
 
 1. Run the tests above in the game.
-2. Launch with the second group of mods and read the log. Chroma and NoodleExtensions were replaced with corrected builds before the first launch. The owner approved our own BeatLeader build, because the latest official one (0.10.666) is for 1.45. It is unknown whether the server accepts its scores. Replace it once an official 1.47 build exists; to remove it, delete `Plugins\BeatLeader.dll`.
+2. The launch at 19:27 on 2026-12-25 froze in the song menu. Both causes (see Pitfalls) are fixed but not tested in the game. Launch again and read the log. Chroma and NoodleExtensions were replaced with corrected builds before the first launch. The owner approved our own BeatLeader build, because the latest official one (0.10.666) is for 1.45. It is unknown whether the server accepts its scores. Replace it once an official 1.47 build exists; to remove it, delete `Plugins\BeatLeader.dll`.
 3. Create the GitHub fork (needs `gh auth login`), then consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
 
 Paths and access details for the owner's computers are in `LOCAL.md` in the repository root, which git ignores.
