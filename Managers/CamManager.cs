@@ -25,6 +25,14 @@ namespace Camera2.Managers {
 			foreach(int mask in Enum.GetValues(typeof(VisibilityMasks)))
 				clearedBaseCullingMask &= ~mask;
 
+			DesktopRenderScale.Init();
+
+			/*
+			 * TransparentWalls does this too, but only once the first wall spawns. Changing the layers makes URP rebuild its
+			 * renderer, after which the game loads parts of it (Mirrors, Bloom) again. In a song that would be visible in the HMD
+			 */
+			RendererLayers.Mirror((int)VisibilityLayers.Walls, (int)VisibilityLayers.WallTextures);
+
 			//Adding _THIS_IS_NORMAL so that ends up in the stupid warning Unity logs when having a SS overlay w/ active VR
 			customScreen = new GameObject("Cam2_Viewport_THIS_IS_NORMAL").AddComponent<CamerasViewport>();
 
@@ -62,13 +70,18 @@ namespace Camera2.Managers {
 					Plugin.Log.Error(ex);
 				}
 			}
-			if(reload) foreach(var deletedCam in cams.Where(x => !loadedNames.Contains(x.Key))) {
+			if(reload) foreach(var deletedCam in cams.Where(x => !loadedNames.Contains(x.Key)).ToArray()) {
 				GameObject.Destroy(deletedCam.Value);
 				cams.Remove(deletedCam.Key);
 			}
 
 			if(cams.Count == 0) {
-				var cam = InitCamera("Main", false);
+				// If there is a config with that name it failed to load, and creating a new camera would overwrite it
+				var name = "Main";
+				for(var i = 2; File.Exists(ConfigUtil.GetCameraPath(name)); i++)
+					name = $"Main{i}";
+
+				InitCamera(name, false);
 			}
 
 			ApplyCameraValues(viewLayer: true);
