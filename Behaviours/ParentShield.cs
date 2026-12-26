@@ -16,7 +16,10 @@ namespace Camera2.Behaviours {
 			transform.SetParent(parent, worldPositionStays);
 		}
 
-		public void OnDestroy() => cam.SetOrigin(null);
-		public void OnDisable() { if(unparentOnDisable) cam.SetOrigin(null); }
+		// When the camera itself is what is being destroyed there is nothing to save, and it cant be moved anymore
+		void Unparent() { if(cam != null && !cam.destroying) cam.SetOrigin(null); }
+
+		public void OnDestroy() => Unparent();
+		public void OnDisable() { if(unparentOnDisable) Unparent(); }
 	}
 }
