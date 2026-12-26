@@ -17,6 +17,7 @@ namespace Camera2.Configuration {
 namespace Camera2.Middlewares {
 	class ModmapExtensions : CamMiddleware, IMHandler {
 		static Transform g_noodleOrigin = null;
+		static readonly SceneSearch noodleOriginSearch = new SceneSearch();
 		Transform noodleOrigin = null;
 
 		private Transformer mapMovementTransformer = null;
@@ -33,7 +34,7 @@ namespace Camera2.Middlewares {
 						g_noodleOrigin = null;
 
 					// This stinks just as much as Mawntees fur
-					noodleOrigin = g_noodleOrigin ?? (GameObject.Find("NoodlePlayerTrackHead") ?? GameObject.Find("NoodlePlayerTrackRoot"))?.transform;
+					noodleOrigin = g_noodleOrigin ?? noodleOriginSearch.Find("NoodlePlayerTrackHead", "NoodlePlayerTrackRoot");
 
 					g_noodleOrigin = noodleOrigin;
 				}

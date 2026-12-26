@@ -48,7 +48,7 @@ namespace Camera2.Behaviours {
 		static CommandBuffer cmd;
 		static readonly List<RenderTexture> temporaries = new List<RenderTexture>();
 
-		// URP never calls OnRenderImage, so we post process the cameras output in place once it is done rendering
+		// URP never calls OnRenderImage, so we post process the cameras output once it is done rendering
 		void OnEnable() {
 			// Unity does not allow creating this while the component is being constructed
 			cmd ??= new CommandBuffer() { name = "Camera2 PostProcessing" };
@@ -95,8 +95,8 @@ namespace Camera2.Behaviours {
 				return;
 
 			try {
-				if(cam.renderTexture != null)
-					Process(cam.renderTexture);
+				if(cam.renderTexture != null && cam.displayTexture != null)
+					Process(cam.renderTexture, cam.displayTexture);
 
 				if(cmd.sizeInBytes != 0) {
 					// Material properties are shared between cameras, so the commands need to go out before the next camera changes them
@@ -136,12 +136,10 @@ namespace Camera2.Behaviours {
 
 		static bool IsUsable(Material mat) => mat != null && mat.shader != null && mat.shader.isSupported;
 
-		void Process(RenderTexture target) {
+		void Process(RenderTexture source, RenderTexture target) {
 			var desc = target.descriptor;
-			desc.msaaSamples = 1;
-			desc.depthBufferBits = 0;
 
-			RenderTexture main = target;
+			RenderTexture main = source;
 
 			void Apply(Material mat) {
 				var temp = RenderTexture.GetTemporary(desc);
@@ -191,16 +189,20 @@ namespace Camera2.Behaviours {
 			if(depth != null)
 				cmd.SetGlobalTexture(CameraDepthTexture, depth);
 
-			Apply(Plugin.ShaderMat_LuminanceKey);
+			var showOutline = cam.isCurrentlySelectedInSettings && IsUsable(Plugin.ShaderMat_Outline);
+
+			// The last effect goes right to the image that is shown, which saves copying the entire thing once more
+			if(showOutline)
+				Apply(Plugin.ShaderMat_LuminanceKey);
+			else
+				cmd.Blit(main, target, Plugin.ShaderMat_LuminanceKey);
 
 			// Same as URP leaves it behind
 			if(depth != null)
 				cmd.SetGlobalTexture(CameraDepthTexture, Texture2D.blackTexture);
 
-			if(cam.isCurrentlySelectedInSettings && IsUsable(Plugin.ShaderMat_Outline))
-				Apply(Plugin.ShaderMat_Outline);
-
-			cmd.Blit(main, target);
+			if(showOutline)
+				cmd.Blit(main, target, Plugin.ShaderMat_Outline);
 		}
 	}
 

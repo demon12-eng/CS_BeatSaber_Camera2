@@ -72,7 +72,7 @@ namespace Camera2.Behaviours {
 		public void SetSource(Cam2 cam) {
 			this.cam = cam;
 
-			texture = cam.renderTexture;
+			texture = cam.displayTexture;
 
 			rekt.anchorMin = cam.settings.viewRect.MinAnchor();
 			rekt.anchorMax = cam.settings.viewRect.MaxAnchor();

@@ -81,7 +81,7 @@ namespace Camera2.Behaviours {
 			this.cam = cam;
 
 			if(viewMaterial != null)
-				viewMaterial.SetTexture(MainTex, cam.renderTexture);
+				viewMaterial.SetTexture(MainTex, cam.displayTexture);
 			SetPreviewPositionAndSize();
 		}
 

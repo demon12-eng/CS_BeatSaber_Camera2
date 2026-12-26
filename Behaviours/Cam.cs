@@ -26,6 +26,10 @@ namespace Camera2.Behaviours {
 		internal Camera UCamera { get; private set; } = null;
 		internal CameraSettings settings { get; private set; } = null;
 		internal RenderTexture renderTexture { get; private set; } = null;
+		/// <summary>
+		/// The finished image, which is what gets shown. The camera itself renders to renderTexture
+		/// </summary>
+		internal RenderTexture displayTexture { get; private set; } = null;
 
 		internal CameraDesktopView previewImage { get; private set; } = null;
 		internal PositionableCam worldCam { get; private set; } = null;
@@ -70,6 +74,7 @@ namespace Camera2.Behaviours {
 
 			var sizeChanged = renderTexture == null || renderTexture.width != w || renderTexture.height != h || renderTexture.antiAliasing != antiAliasing;
 			var oldTexture = sizeChanged ? renderTexture : null;
+			var oldDisplayTexture = sizeChanged ? displayTexture : null;
 
 			if(sizeChanged) {
 				renderTexture = new RenderTexture(w, h, 24) { //, RenderTextureFormat.ARGB32
@@ -79,6 +84,12 @@ namespace Camera2.Behaviours {
 					anisoLevel = 1,
 					useDynamicScale = false
 				};
+
+				// Nothing is rendered to this one, only copied, so it needs neither depth nor AA
+				var displayDesc = renderTexture.descriptor;
+				displayDesc.msaaSamples = 1;
+				displayDesc.depthBufferBits = 0;
+				displayTexture = new RenderTexture(displayDesc) { name = $"Cam2_{name}_Display", anisoLevel = 1 };
 
 				UCamera.aspect = (float)w / (float)h;
 				UCamera.targetTexture = renderTexture;
@@ -95,6 +106,11 @@ namespace Camera2.Behaviours {
 			if(oldTexture != null) {
 				oldTexture.Release();
 				Destroy(oldTexture);
+			}
+
+			if(oldDisplayTexture != null) {
+				oldDisplayTexture.Release();
+				Destroy(oldDisplayTexture);
 			}
 		}
 
@@ -313,6 +329,12 @@ namespace Camera2.Behaviours {
 				renderTexture.Release();
 				Destroy(renderTexture);
 				renderTexture = null;
+			}
+
+			if(displayTexture != null) {
+				displayTexture.Release();
+				Destroy(displayTexture);
+				displayTexture = null;
 			}
 
 			Destroy(gameObject);

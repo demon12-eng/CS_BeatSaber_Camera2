@@ -49,6 +49,7 @@ namespace Camera2.Configuration {
 namespace Camera2.Middlewares {
 	class Smoothfollow : CamMiddleware, IMHandler {
 		Scene lastScene;
+		readonly SceneSearch targetParentSearch = new SceneSearch();
 
 		Transform parent { get { return settings.Smoothfollow.parent; } set { settings.Smoothfollow.parent = value; } }
 
@@ -117,7 +118,7 @@ namespace Camera2.Middlewares {
 						// Dont even try to understand why this is necessary
 						settings.Smoothfollow.useLocalPosition = !ScoresaberUtil.isInReplay;
 					} else if(settings.type == Configuration.CameraType.Attached) {
-						parent = parentToUse = GameObject.Find(settings.Smoothfollow.targetParent)?.transform;
+						parent = parentToUse = targetParentSearch.Find(settings.Smoothfollow.targetParent);
 						settings.Smoothfollow.useLocalPosition = false;
 					}
 				}

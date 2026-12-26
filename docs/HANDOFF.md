@@ -66,6 +66,15 @@ This downloads the new reference assemblies, builds the mod and lists everything
 - **Built from source** (`modpack` branches of the BeatSaber-Latest-Modpack organisation): BeatLeader, BetterSongList, BetterSort, BetterSongList-PlayCount, BetterSongSearch, PlaylistManager, BeatSaverDownloader, BeatSaverVoting, MappingExtensions, JDFixer, BetterPause, SongChartVisualizer, Tweaks55, AccSaber. Also built: Reactive 2.0.0 (needed by BeatLeader, use it instead of the BeatMods version), Heck, Chroma, NoodleExtensions, SongPlayHistory (our port), AutoPauseStealth (our build), TimeSyncStutterFix (optional). CustomJSONData is the official 1.46.0 build. BeatLeader also needs Yoga 3.2.1 from BeatMods, and whether its server accepts scores from this build is unknown. AccSaber exists in two variants, install at most one; the difference is explained in the report.
 - **Not possible:** Vivify. The camera and mirror code it hooks no longer exists in 1.47.0.
 
+## Version 0.7.1, not tested in the game yet
+
+The owner's 1.47.0 folder still has 0.7.0, which works. 0.7.1 only makes the camera cheaper:
+
+- The finished image goes straight to its own texture (`Cam2.displayTexture`) instead of being copied back into the one the camera renders to. That saves one full-screen copy per camera and frame, and resolving the AA a second time.
+- `GameObject.Find` goes through the entire scene. It ran twice per frame and camera for a whole song on modded maps without a player track, and once per frame for an attached camera without its target. Now at most 10 times a second (`Utils/SceneSearch.cs`).
+
+Check: the picture looks the same as before, also with AA, transparent walls, a custom shader, the outline while a camera is selected in the settings, and the preview of a positionable camera. On Noodle maps that move the player, the camera still moves along. How much time it saves was not measured.
+
 ## Pitfalls
 
 - **Check the libraries too, not only the mods.** BeatMods lists BeatSaberPlaylistsLib 1.7.2 for 1.47.0, but it is broken there: opening the custom songs froze the menu (`MissingMethodException: BeatmapLevelPack..ctor`). Fixed with 1.7.3+modpack.1, built from the `modpack` branch of BeatSaber-Latest-Modpack/BeatSaberPlaylistsLib. Run CompatCheck on every DLL in `Libs` and `Plugins` before a launch.
@@ -84,7 +93,7 @@ This downloads the new reference assemblies, builds the mod and lists everything
 - Chroma maps lack parts of their environment while `Disable Environment Enhancements` is on in the Chroma settings. The owner had it on in 1.40.8.
 - Chroma 2.9.23 has three faults in its light registration for 1.46 and later (`LightWithIdRegisterer.cs`): lights with a group and element id were never linked to their group, `hasColor` was never set so lights that register late stay dark, and the index of added lights was off by one. Fixed in `patches\Heck.patch`. It only matters when a map activates Chroma's colorizer or environment module.
 - Colors reported missing on beatsaver map 4a8ff (EDM stage, v4 lightshow, no Chroma or Noodle): cause still unknown. Same in 1.40.8 and 1.47: light ids, light groups and the color set of the stage, and the rules that pick the colors. Chroma's light code does not load for this map, according to its source. SongCore's custom colors were on when the owner played it and have been off since 20:01 on 2026-12-25. Next: compare a picture of the same moment in both versions.
-- Wrong blue and red glow on maps that suggest graphics settings (seen on beatsaver map 2f522, Lagtrain, with bloom off in the game settings): Heck 1.8.4 only stores the suggested settings on 1.40.8 and later, and the game applies them while the gameplay scenes load. If bloom is switched on after the lights woke up, their glow sprites stay visible in the color of the prefab for the whole song (`TubeBloomPrePassLight`). Our build applies the settings right when Play is pressed (`SettingsSetterViewController.ApplyMainSettings`). Queued in `IPA\Pending` on 2026-12-25, not confirmed in the game yet. The old DLL is in `BeatSaber-1.47-backup\before-heck-bloom-fix`.
+- Wrong blue and red glow on maps that suggest graphics settings (seen on beatsaver map 2f522, Lagtrain, with bloom off in the game settings): Heck 1.8.4 only stores the suggested settings on 1.40.8 and later, and the game applies them while the gameplay scenes load. If bloom is switched on after the lights woke up, their glow sprites stay visible in the color of the prefab for the whole song (`TubeBloomPrePassLight`). Our build applies the settings right when Play is pressed (`SettingsSetterViewController.ApplyMainSettings`). Installed on 2026-12-25 and confirmed by the owner. The old DLL is in `BeatSaber-1.47-backup\before-heck-bloom-fix`.
 - JDFixer, Chroma and Heck settings and all playlists were copied from the 1.40.8 instance. 1.47.0 has about 780 fewer custom songs, so some playlist entries may be missing.
 
 ## First test of Camera2
@@ -102,15 +111,15 @@ Logs are in `Logs\_latest.log` in the game folder.
 9. Deleting a camera's json and pressing Ctrl+Shift+F1 removes the camera without an error.
 10. FPFC mode, and starting the headset after the game.
 
-## Planned next: our own mod manager
+## Our own mod manager
 
-Decided by the owner on 2026-12-25. The main work starts once the 1.47 testing is done and the owner is happy with it.
+Started on 2026-12-25, after the owner was happy with 1.47.
 
 - Our own version of BS Manager, based on https://github.com/Zagrios/bs-manager (GPL-3.0, TypeScript). A rewrite in Rust or another language is fine if it is worth it.
 - It should install only our own builds of the mods. Mods are rewritten or reused where their licence allows it, so that a game update does not depend on other people.
-- A base exists since 2026-12-25 in the sibling folder `..\bs-manager` (branch `main-own`, and `feature/own-catalogue` which lists our own mods). Start with its `docs\HANDOFF.md` and `docs\OWN-PLAN.md`. Recommendation there: keep the current stack, no Rust rewrite.
-- Do not install that build or use it on the game folders yet: it still has the identity and update address of the original, and it can restore an outdated BSIPA backup.
-- Open decisions for the owner: name and icon, private or shared, default mod source, GitHub account, Linux and Oculus support.
+- It is in the sibling folder `..\bs-manager`, branch `main-own`, working name SaberDock. It installs our own mod builds from `dist\source-mods` and `bin`, packed by its `pnpm run catalogue`. Start with its `docs\HANDOFF.md`.
+- It kept the Electron and TypeScript code of the original. The reasons are in its `docs\OWN-PLAN.md`.
+- Not used on a real game folder yet.
 
 ## Next steps
 
