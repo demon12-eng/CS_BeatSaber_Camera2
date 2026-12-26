@@ -82,6 +82,8 @@ This downloads the new reference assemblies, builds the mod and lists everything
 - Files in `IPA\Pending` are installed at the next start, so updates can be queued while the game runs.
 - ParticleOverdrive logs `Do not create your own module instances` in every song when Tweaks55 turns off cut particles. Harmless.
 - Chroma maps lack parts of their environment while `Disable Environment Enhancements` is on in the Chroma settings. The owner had it on in 1.40.8.
+- Chroma 2.9.23 has three faults in its light registration for 1.46 and later (`LightWithIdRegisterer.cs`): lights with a group and element id were never linked to their group, `hasColor` was never set so lights that register late stay dark, and the index of added lights was off by one. Fixed in `patches\Heck.patch`. It only matters when a map activates Chroma's colorizer or environment module.
+- Colors reported missing on beatsaver map 4a8ff (EDM stage, v4 lightshow, no Chroma or Noodle): cause still unknown. Same in 1.40.8 and 1.47: light ids, light groups and the color set of the stage, and the rules that pick the colors. Chroma's light code does not load for this map, according to its source. SongCore's custom colors were on when the owner played it and have been off since 20:01 on 2026-12-25. Next: compare a picture of the same moment in both versions.
 - JDFixer, Chroma and Heck settings and all playlists were copied from the 1.40.8 instance. 1.47.0 has about 780 fewer custom songs, so some playlist entries may be missing.
 
 ## First test of Camera2
@@ -112,7 +114,7 @@ Decided by the owner on 2026-12-25. The main work starts once the 1.47 testing i
 ## Next steps
 
 1. Run the tests above in the game.
-2. The song menu freeze is fixed, and custom levels, Chroma and the camera work (confirmed by the owner on 2026-12-25). Next: check the old sabers and read the SabersCore lines in the log. Chroma and NoodleExtensions were replaced with corrected builds before the first launch. The owner approved our own BeatLeader build, because the latest official one (0.10.666) is for 1.45. It is unknown whether the server accepts its scores. Replace it once an official 1.47 build exists; to remove it, delete `Plugins\BeatLeader.dll`.
+2. The song menu freeze is fixed, and custom levels, Chroma and the camera work (confirmed by the owner on 2026-12-25). The old sabers Mechanica and Ninja work too. Chroma with the light fix is queued in `IPA\Pending` and not tested yet; the previous DLL is in `before-chroma-light-fix`. Chroma and NoodleExtensions were replaced with corrected builds before the first launch. The owner approved our own BeatLeader build, because the latest official one (0.10.666) is for 1.45. It is unknown whether the server accepts its scores. Replace it once an official 1.47 build exists; to remove it, delete `Plugins\BeatLeader.dll`.
 3. Create the GitHub fork (needs `gh auth login`), then consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
 
 Paths and access details for the owner's computers are in `LOCAL.md` in the repository root, which git ignores.

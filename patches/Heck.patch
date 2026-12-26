@@ -41,6 +41,101 @@ index 959677e..83c3aaf 100644
      <PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.354"/>
    </ItemGroup>
  </Project>
+diff --git a/Chroma/EnvironmentEnhancement/Component/LightWithIdCustomizer.cs b/Chroma/EnvironmentEnhancement/Component/LightWithIdCustomizer.cs
+index 36112a7..98cc131 100644
+--- a/Chroma/EnvironmentEnhancement/Component/LightWithIdCustomizer.cs
++++ b/Chroma/EnvironmentEnhancement/Component/LightWithIdCustomizer.cs
+@@ -90,10 +90,17 @@ internal class LightWithIdCustomizer
+                 {
+                     case LightWithIds.LightWithId lightWithIdsLightWithId:
+                         lightWithIdsLightWithId._lightId = lightId;
++#if LATEST
++                        lightWithIdsLightWithId._usesCompositeId = false;
++#endif
+                         break;
+ 
+                     case LightWithIdMonoBehaviour lightWithIdMonoBehaviour:
+                         lightWithIdMonoBehaviour._ID = lightId;
++#if LATEST
++                        lightWithIdMonoBehaviour._groupId = -1;
++                        lightWithIdMonoBehaviour._elementId = -1;
++#endif
+                         break;
+                 }
+             }
+diff --git a/Chroma/HarmonyPatches/Colorizer/Initialize/LightWithIdRegisterer.cs b/Chroma/HarmonyPatches/Colorizer/Initialize/LightWithIdRegisterer.cs
+index c58786d..e2a7665 100644
+--- a/Chroma/HarmonyPatches/Colorizer/Initialize/LightWithIdRegisterer.cs
++++ b/Chroma/HarmonyPatches/Colorizer/Initialize/LightWithIdRegisterer.cs
+@@ -26,8 +26,25 @@ internal class LightWithIdRegisterer : IAffinity
+         _tableManager = tableManager;
+     }
+ 
++#if LATEST
++    // Since 1.46 lights in a light group are stored by group and element instead of by light id.
++    // Chroma only customizes lights that have a light id, so the game handles the others.
++    private static bool IsGroupLight(ILightWithId lightWithId)
++    {
++        return lightWithId.groupId != -1 && lightWithId.elementId != -1;
++    }
++#endif
++
+     internal void ForceUnregister(ILightWithId lightWithId)
+     {
++#if LATEST
++        if (IsGroupLight(lightWithId))
++        {
++            _lightWithIdManager.UnregisterLight(lightWithId);
++            return;
++        }
++
++#endif
+         int lightId = lightWithId.lightId;
+ #if LATEST
+         ILightWithId[] lights = _lightWithIdManager._oldMapping[lightId].lightInstances;
+@@ -69,6 +86,7 @@ internal class LightWithIdRegisterer : IAffinity
+         ref bool ____didChangeSomeColorsThisFrame)
+     {
+         lightMapData.color = color;
++        lightMapData.hasColor = true;
+         ____didChangeSomeColorsThisFrame = true;
+         foreach (ILightWithId lightWithId in lightMapData.lightInstances)
+         {
+@@ -110,6 +128,13 @@ internal class LightWithIdRegisterer : IAffinity
+     [AffinityPatch(typeof(LightWithIdManager), nameof(LightWithIdManager.UnregisterLight))]
+     private bool DontClearList(ILightWithId lightWithId)
+     {
++#if LATEST
++        if (IsGroupLight(lightWithId))
++        {
++            return true;
++        }
++
++#endif
+         lightWithId.__SetIsUnRegistered();
+         return false;
+     }
+@@ -130,6 +155,11 @@ internal class LightWithIdRegisterer : IAffinity
+             return;
+         }
+ 
++        if (IsGroupLight(lightWithId))
++        {
++            return;
++        }
++
+         __runOriginal = false;
+ 
+         if (lightWithId.isRegistered)
+@@ -168,7 +198,7 @@ internal class LightWithIdRegisterer : IAffinity
+         array2[lightInstances.Length] = lightWithId;
+         lightMapData.lightInstances = array2;
+ 
+-        int index = array2.Length;
++        int index = lightInstances.Length;
+         if (_needToRegister.Remove(lightWithId))
+         {
+             int? tableId = _requestedIds.TryGetValue(lightWithId, out int value) ? value : null;
 diff --git a/Chroma/HarmonyPatches/Colorizer/NoteObjectColorize.cs b/Chroma/HarmonyPatches/Colorizer/NoteObjectColorize.cs
 index a29d08c..eb2a1cb 100644
 --- a/Chroma/HarmonyPatches/Colorizer/NoteObjectColorize.cs
