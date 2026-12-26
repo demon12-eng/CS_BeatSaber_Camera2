@@ -6,8 +6,13 @@ using UnityEngine;
 using UnityEngine.XR;
 
 namespace Camera2.HarmonyPatches {
-	[HarmonyPatch(typeof(MainSystemInit), nameof(MainSystemInit.Init))]
+	/*
+	 * The game sets its own VSync and target framerate in here, both when starting and, through VRRenderingParamsSetup,
+	 * in every scene that is loaded afterwards
+	 */
+	[HarmonyPatch(typeof(SettingsApplicatorSO), nameof(SettingsApplicatorSO.ApplyGraphicSettings))]
 	static class GlobalFPSCap {
+		[HarmonyWrapSafe]
 		static void Postfix() => ApplyFPSCap();
 
 		static bool isOculus = false;
@@ -43,7 +48,7 @@ namespace Camera2.HarmonyPatches {
 
 		public static XRDisplaySubsystem GetActiveVrDevice() {
 			var xrDisplaySubsystems = new List<XRDisplaySubsystem>();
-			SubsystemManager.GetInstances<XRDisplaySubsystem>(xrDisplaySubsystems);
+			SubsystemManager.GetSubsystems(xrDisplaySubsystems);
 			foreach(var xrDisplay in xrDisplaySubsystems) {
 				if(xrDisplay.running)
 					return xrDisplay;

@@ -44,6 +44,13 @@
 		<DisableZipRelease>True</DisableZipRelease>
 	</PropertyGroup>
 	<ItemGroup>
+		<!-- Shown in the compatibility report that is logged on startup -->
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>BuiltAgainstGameVersion</_Parameter1>
+			<_Parameter2>$(RefsVersion)</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+	<ItemGroup>
 		<Compile Remove="Utils\BloomShite.cs" />
 	</ItemGroup>
 	<ItemGroup>
@@ -53,9 +60,6 @@
 	<ItemGroup>
 		<Reference Include="0Harmony">
 			<HintPath>$(BeatSaberDir)\Libs\0Harmony.dll</HintPath>
-		</Reference>
-		<Reference Include="BeatmapCore">
-			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\BeatmapCore.dll</HintPath>
 		</Reference>
 		<Reference Include="BeatSaber.GameSettings">
 			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\BeatSaber.GameSettings.dll</HintPath>
@@ -72,26 +76,11 @@
 		<Reference Include="BGLib.AppFlow">
 			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\BGLib.AppFlow.dll</HintPath>
 		</Reference>
-		<Reference Include="BGLib.SaveDataCore">
-			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\BGLib.SaveDataCore.dll</HintPath>
-		</Reference>
 		<Reference Include="BGLib.UnityExtension">
 			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\BGLib.UnityExtension.dll</HintPath>
 		</Reference>
-		<Reference Include="BGNetCore">
-			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\BGNetCore.dll</HintPath>
-		</Reference>
-		<Reference Include="Colors">
-			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\Colors.dll</HintPath>
-		</Reference>
 		<Reference Include="DataModels">
 			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\DataModels.dll</HintPath>
-		</Reference>
-		<Reference Include="GameInit">
-		  <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\GameInit.dll</HintPath>
-		</Reference>
-		<Reference Include="MediaLoader">
-			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\MediaLoader.dll</HintPath>
 		</Reference>
 		<Reference Include="BSML">
 			<HintPath>$(BeatSaberDir)\Plugins\BSML.dll</HintPath>
@@ -110,25 +99,12 @@
 		<Reference Include="Newtonsoft.Json">
 			<HintPath>$(BeatSaberDir)\Libs\Newtonsoft.Json.dll</HintPath>
 		</Reference>
-		<Reference Include="Rendering">
-			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\Rendering.dll</HintPath>
-		</Reference>
 		<Reference Include="SegmentedControl">
 		  <HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\SegmentedControl.dll</HintPath>
-		</Reference>
-		<Reference Include="SemVer">
-			<HintPath>$(BeatSaberDir)\Libs\SemVer.dll</HintPath>
-		</Reference>
-		<Reference Include="SongCore">
-			<HintPath>$(BeatSaberDir)\Plugins\SongCore.dll</HintPath>
 		</Reference>
 		<Reference Include="System">
 		</Reference>
 		<Reference Include="System.Core">
-		</Reference>
-		<Reference Include="System.Data.DataSetExtensions">
-		</Reference>
-		<Reference Include="System.Data">
 		</Reference>
 		<Reference Include="Main" Publicize="true">
 			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\Main.dll</HintPath>
@@ -154,9 +130,6 @@
 		<Reference Include="Unity.TextMeshPro">
 			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\Unity.TextMeshPro.dll</HintPath>
 		</Reference>
-		<Reference Include="UnityEngine">
-			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\UnityEngine.dll</HintPath>
-		</Reference>
 		<Reference Include="UnityEngine.AssetBundleModule">
 			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\UnityEngine.AssetBundleModule.dll</HintPath>
 		</Reference>
@@ -177,9 +150,6 @@
 		</Reference>
 		<Reference Include="UnityEngine.UI">
 			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\UnityEngine.UI.dll</HintPath>
-		</Reference>
-		<Reference Include="UnityEngine.UIElementsModule">
-			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\UnityEngine.UIElementsModule.dll</HintPath>
 		</Reference>
 		<Reference Include="UnityEngine.UIModule">
 			<HintPath>$(BeatSaberDir)\Beat Saber_Data\Managed\UnityEngine.UIModule.dll</HintPath>
@@ -215,29 +185,5 @@
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
-	</ItemGroup>
-	<ItemGroup>
-		<Reference Update="System.Drawing">
-		</Reference>
-	</ItemGroup>
-	<ItemGroup>
-		<Reference Update="System.IO.Compression.FileSystem">
-		</Reference>
-	</ItemGroup>
-	<ItemGroup>
-		<Reference Update="System.Numerics">
-		</Reference>
-	</ItemGroup>
-	<ItemGroup>
-		<Reference Update="System.Runtime.Serialization">
-		</Reference>
-	</ItemGroup>
-	<ItemGroup>
-		<Reference Update="System.Xml">
-		</Reference>
-	</ItemGroup>
-	<ItemGroup>
-		<Reference Update="System.Xml.Linq">
-		</Reference>
 	</ItemGroup>
 </Project>

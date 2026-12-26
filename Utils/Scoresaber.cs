@@ -1,7 +1,6 @@
-﻿using Camera2.HarmonyPatches;
+﻿using Camera2.Compat;
+using Camera2.HarmonyPatches;
 using Camera2.SDK;
-using HarmonyLib;
-using System;
 using System.Reflection;
 using UnityEngine;
 
@@ -10,10 +9,10 @@ namespace Camera2.Utils {
 		static MethodBase ScoreSaber_playbackEnabled;
 
 		public static bool Reflect() {
+			// ScoreSaber was restructured since, but it still has this one just for us
 			return (ScoreSaber_playbackEnabled =
-				IPA.Loader.PluginManager.GetPluginFromId("ScoreSaber")?
-				.Assembly.GetType("ScoreSaber.Core.ReplaySystem.HarmonyPatches.PatchHandleHMDUnmounted")?
-				.GetMethod("Prefix", BindingFlags.Static | BindingFlags.NonPublic)) != null;
+				Mods.GetType("ScoreSaber", "ScoreSaber.Core.ReplaySystem.HarmonyPatches.PatchHandleHMDUnmounted")?
+				.GetMethod("Prefix", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)) != null;
 		}
 
 		public static bool isInReplay { get; internal set; }
@@ -32,7 +31,7 @@ namespace Camera2.Utils {
 			var wasInReplay = isInReplay;
 
 			isInReplay = IsInReplay();
-			replayCamera = !isInReplay ? null : GameObject.Find("LocalPlayerGameCore/Recorder/RecorderCamera")?.GetComponent<Camera>();
+			replayCamera = !isInReplay ? null : (GameObject.Find("LocalPlayerGameCore/Recorder/RecorderCamera") ?? GameObject.Find("RecorderCamera"))?.GetComponent<Camera>();
 
 			if(replayCamera != null) {
 				var x = GameObject.Find("RecorderCamera(Clone)")?.GetComponent<Camera>();

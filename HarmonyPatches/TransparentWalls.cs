@@ -1,4 +1,5 @@
-﻿using Camera2.Utils;
+﻿using Camera2.Compat;
+using Camera2.Utils;
 using HarmonyLib;
 using UnityEngine;
 
@@ -11,15 +12,22 @@ namespace Camera2.HarmonyPatches {
 			gameObject.layer = (int)layer;
 		}
 
-		static void Postfix(Transform ____obstacleCore, ParametricBoxFakeGlowController ____obstacleFakeGlow, MaterialPropertyBlockController[] ____materialPropertyBlockControllers) {
-			if(____obstacleCore != null) {
+		[HarmonyWrapSafe]
+		static void Postfix(MonoBehaviour __instance) {
+			var obstacleCore = GameInternals.obstacleCore.Get(__instance);
+
+			if(obstacleCore != null) {
 				// No-Bloom inner wall texture thingy
-				if(____obstacleFakeGlow != null && ____obstacleFakeGlow.enabled == true) {
-					____obstacleFakeGlow.gameObject.layer = (int)VisibilityLayers.Walls;
+				var obstacleFakeGlow = GameInternals.obstacleFakeGlow.Get(__instance);
+
+				if(obstacleFakeGlow != null && obstacleFakeGlow.enabled) {
+					obstacleFakeGlow.gameObject.layer = (int)VisibilityLayers.Walls;
 
 					// This is PROBABLY not perfect, we'll have to see if this breaks at some point
-					if(____materialPropertyBlockControllers.Length > 1)
-						MoveToLayer(____materialPropertyBlockControllers[1].gameObject, VisibilityLayers.WallTextures);
+					var materialControllers = GameInternals.obstacleMaterialControllers.Get(__instance);
+
+					if(materialControllers?.Length > 1)
+						MoveToLayer(materialControllers[1].gameObject, VisibilityLayers.WallTextures);
 				}
 
 				/*
@@ -29,11 +37,11 @@ namespace Camera2.HarmonyPatches {
 				 * instead, before any grab exists for our cameras, and came out black. So it stays on that layer and
 				 * our cameras show or hide it through the layer itself (See CameraSettings.ApplyLayerBitmask)
 				 */
-				if(____obstacleCore.gameObject.layer != VisibilityLayersUtil.ScreenDisplacement)
-					MoveToLayer(____obstacleCore.gameObject, VisibilityLayers.WallTextures);
+				if(obstacleCore.gameObject.layer != VisibilityLayersUtil.ScreenDisplacement)
+					MoveToLayer(obstacleCore.gameObject, VisibilityLayers.WallTextures);
 			}
 
-			//____obstacleFakeGlow.enabled = false;
+			//obstacleFakeGlow.enabled = false;
 		}
 
 		public static void MakeWallsOpaqueForMainCam() {

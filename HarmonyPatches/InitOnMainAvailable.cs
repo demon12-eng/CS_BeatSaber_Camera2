@@ -1,27 +1,16 @@
-﻿using Camera2.Managers;
+﻿using Camera2.Compat;
 using HarmonyLib;
 using UnityEngine;
-using System.Linq;
-using Camera2.Utils;
 
 namespace Camera2.HarmonyPatches {
-	[HarmonyPatch(typeof(SmoothCameraController), nameof(SmoothCameraController.ActivateSmoothCameraIfNeeded))]
+	[HarmonyPatch(typeof(SmoothCameraController), nameof(SmoothCameraController.Start))]
 	static class InitOnMainAvailable {
-		static bool isInited = false;
-		static void Postfix(SmoothCameraController __instance) {
-			if(!isInited) {
-				if(CamManager.baseCullingMask == 0)
-					CamManager.baseCullingMask = Camera.main.cullingMask;
+		[HarmonyWrapSafe]
+		static void Postfix(MonoBehaviour __instance) {
+			// Before the init, as the game restores its own XR mirror mode when the Smooth camera turns off
+			GameInternals.DisableSmoothCamera(__instance);
 
-				isInited = true;
-
-				Plugin.Log.Notice("Game is ready, Initializing...");
-
-				CamManager.Init();
-			} else {
-				foreach(var cam in CamManager.cams.Values)
-					cam.UpdateDepthTextureActive();
-			}
+			CameraStartup.Run("SmoothCameraController started");
 		}
 	}
 }

@@ -1,44 +1,20 @@
 ﻿using Camera2.Utils;
 using HarmonyLib;
-using IPA.Utilities;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 
 namespace Camera2.HarmonyPatches {
-	[HarmonyPatch]
+	// No game types as fields in here, this is used all over the place and has to work even if the hooks below do not
 	static class HookLeveldata {
-		public static BeatmapLevel beatmapLevel;
-		public static GameplayModifiers gameplayModifiers;
 		public static bool is360Level = false;
 		public static bool isModdedMap = false;
 		public static bool isWallMap = false;
 
-		[HarmonyTargetMethods]
-		static IEnumerable<MethodBase> TargetMethods() {
-			foreach(var m in AccessTools.GetDeclaredMethods(typeof(StandardLevelScenesTransitionSetupData)))
-				if(m.Name == nameof(StandardLevelScenesTransitionSetupData.Init))
-					yield return m;
-
-			foreach(var m in AccessTools.GetDeclaredMethods(typeof(MissionLevelScenesTransitionSetupData)))
-				if(m.Name == nameof(MissionLevelScenesTransitionSetupData.Init))
-					yield return m;
-
-			yield return AccessTools.FirstMethod(
-				typeof(MultiplayerLevelScenesTransitionSetupData),
-				x => x.Name == "Init"
-			);
-		}
-
-		[HarmonyPostfix]
-		static void Postfix(BeatmapKey beatmapKey, BeatmapLevel beatmapLevel, GameplayModifiers gameplayModifiers) {
+		internal static void LevelStarting(BeatmapKey beatmapKey) {
 #if DEBUG
 			Plugin.Log.Info("Got level data!");
 #endif
-			HookLeveldata.beatmapLevel = beatmapLevel;
-			HookLeveldata.gameplayModifiers = gameplayModifiers;
-
 			isModdedMap = ModMapUtil.IsModdedMap(beatmapKey);
 			is360Level = beatmapKey.characteristic.ContainsRotationEvents();
 			isWallMap = ModMapUtil.IsProbablyWallmap(beatmapKey);
@@ -46,7 +22,33 @@ namespace Camera2.HarmonyPatches {
 
 		internal static void Reset() {
 			is360Level = isModdedMap = isWallMap = false;
-			beatmapLevel = null;
 		}
+	}
+
+	[HarmonyPatch]
+	static class HookStandardLevel {
+		static IEnumerable<MethodBase> TargetMethods() => AccessTools.GetDeclaredMethods(typeof(StandardLevelScenesTransitionSetupData))
+			.Where(x => x.Name == nameof(StandardLevelScenesTransitionSetupData.Init));
+
+		[HarmonyWrapSafe]
+		static void Postfix(BeatmapKey beatmapKey) => HookLeveldata.LevelStarting(beatmapKey);
+	}
+
+	[HarmonyPatch]
+	static class HookMissionLevel {
+		static IEnumerable<MethodBase> TargetMethods() => AccessTools.GetDeclaredMethods(typeof(MissionLevelScenesTransitionSetupData))
+			.Where(x => x.Name == nameof(MissionLevelScenesTransitionSetupData.Init));
+
+		[HarmonyWrapSafe]
+		static void Postfix(BeatmapKey beatmapKey) => HookLeveldata.LevelStarting(beatmapKey);
+	}
+
+	[HarmonyPatch]
+	static class HookMultiplayerLevel {
+		static IEnumerable<MethodBase> TargetMethods() => AccessTools.GetDeclaredMethods(typeof(MultiplayerLevelScenesTransitionSetupData))
+			.Where(x => x.Name == nameof(MultiplayerLevelScenesTransitionSetupData.Init));
+
+		[HarmonyWrapSafe]
+		static void Postfix(BeatmapKey beatmapKey) => HookLeveldata.LevelStarting(beatmapKey);
 	}
 }

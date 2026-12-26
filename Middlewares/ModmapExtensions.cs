@@ -1,9 +1,7 @@
 ﻿using Camera2.HarmonyPatches;
 using Camera2.Interfaces;
 using Camera2.Utils;
-using HarmonyLib;
 using System;
-using System.Reflection;
 using UnityEngine;
 
 namespace Camera2.Configuration {
@@ -18,13 +16,8 @@ namespace Camera2.Configuration {
 
 namespace Camera2.Middlewares {
 	class ModmapExtensions : CamMiddleware, IMHandler {
-		//static Type Noodle_PlayerTrack;
 		static Transform g_noodleOrigin = null;
 		Transform noodleOrigin = null;
-
-		public static void Reflect() {
-			//Noodle_PlayerTrack ??= IPA.Loader.PluginManager.GetPluginFromId("NoodleExtensions")?.Assembly.GetType("NoodleExtensions.Animation.PlayerTrack");
-		}
 
 		private Transformer mapMovementTransformer = null;
 		public new bool Pre() {

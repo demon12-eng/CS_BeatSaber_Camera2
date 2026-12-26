@@ -1,8 +1,6 @@
 ﻿using Camera2.Managers;
 using Camera2.Utils;
 using HarmonyLib;
-using System.Collections.Generic;
-using System.Reflection;
 
 namespace Camera2.HarmonyPatches {
 	/*
@@ -13,6 +11,7 @@ namespace Camera2.HarmonyPatches {
 	//[HarmonyPatch("Awake")]
 	[HarmonyPatch(typeof(AudioTimeSyncController), nameof(AudioTimeSyncController.StartSong))]
 	static class HookAudioTimeSyncController {
+		[HarmonyWrapSafe]
 		static void Postfix(AudioTimeSyncController __instance) {
 #if DEBUG
 			Plugin.Log.Info("AudioTimeSyncController.StartSong()");
@@ -23,6 +22,7 @@ namespace Camera2.HarmonyPatches {
 
 	[HarmonyPatch]
 	static class HookAudioTimeSyncController2 {
+		[HarmonyWrapSafe]
 		[HarmonyPatch(typeof(AudioTimeSyncController), nameof(AudioTimeSyncController.Pause))]
 		[HarmonyPatch(typeof(AudioTimeSyncController), nameof(AudioTimeSyncController.Resume))]
 		static void Postfix() {
