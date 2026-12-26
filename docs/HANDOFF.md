@@ -22,8 +22,8 @@ Background and sources: [RESEARCH.md](RESEARCH.md).
 
 - Done and merged into `main`: rendering work for URP, fail-safe game hooks (`Compat/`), and a checker for new game versions (`tools/CompatCheck`).
 - The checker finds nothing broken on 1.46.0 or on the real 1.47.0 game files.
-- In progress: source builds of the missing mods.
-- BSIPA, the official mods and our Camera2 are installed in the 1.47.0 game folder. The first launches crashed because of a wrong Unity file (see Pitfalls). That is fixed, but **no launch has reached the menu yet.**
+- Source builds of the missing mods exist in `dist\source-mods` (git-ignored, with `REPORT.md`). They are **not installed**; the owner has to approve that first.
+- BSIPA, the official mods and our Camera2 are installed in the 1.47.0 game folder. First working session on 2026-12-25: menu and songs run, ScoreSaber uploaded scores, all 16 of our hooks loaded, 2 cameras were created and our mod logged no errors. **How the picture looks has not been confirmed yet.**
 - Nothing has been pushed. No fork exists on GitHub yet.
 
 ## Building
@@ -63,9 +63,8 @@ This downloads the new reference assemblies, builds the mod and lists everything
 ## Mods from the 1.40.8 setup
 
 - **Installed on 1.47.0:** BSIPA, SongCore, ScoreSaber 3.5.7 (from its GitHub releases), SiraUtil, SiraLocalizer, BSML, BS Utils, Counters+, HitScoreVisualizer, CustomSabersLite, PracticePlugin, IntroSkip, BeatSaverUpdater, BeatSaviorUI, HitsoundTweaks, Particle Overdrive, LeaderboardCore, SongRankedBadge, WhyIsThereNoLeaderboard, KeepMyOverridesPls, CameraUtils, AssetBundleLoadingTools and shared libraries.
-- **Need compiling** (`modpack` branches of the BeatSaber-Latest-Modpack organisation): BeatLeader, BetterSongList, BetterSort, BetterSongList-PlayCount, BetterSongSearch, PlaylistManager, BeatSaverDownloader, BeatSaverVoting, MappingExtensions, JDFixer, BetterPause, SongChartVisualizer, Tweaks55, AccSaber. Approved by the owner on 2026-12-25; ask again before installing the results. A self-built BeatLeader may not be allowed to submit scores.
-- **Uncertain:** CustomJSONData (official 1.46.0 build), Heck, Chroma, NoodleExtensions, Vivify (official builds stop at 1.44.1).
-- **No 1.47 version found:** SongPlayHistory, TimeSyncStutterFix, AutoPauseStealth.
+- **Built from source, not installed** (`modpack` branches of the BeatSaber-Latest-Modpack organisation): BeatLeader, BetterSongList, BetterSort, BetterSongList-PlayCount, BetterSongSearch, PlaylistManager, BeatSaverDownloader, BeatSaverVoting, MappingExtensions, JDFixer, BetterPause, SongChartVisualizer, Tweaks55, AccSaber. Also built: Reactive 2.0.0 (needed by BeatLeader, use it instead of the BeatMods version), Heck, Chroma, NoodleExtensions, SongPlayHistory (our port), AutoPauseStealth (our build), TimeSyncStutterFix (optional). CustomJSONData is the official 1.46.0 build. BeatLeader also needs Yoga 3.2.1 from BeatMods, and whether its server accepts scores from this build is unknown. AccSaber exists in two variants, install at most one; the difference is explained in the report.
+- **Not possible:** Vivify. The camera and mirror code it hooks no longer exists in 1.47.0.
 
 ## Pitfalls
 
@@ -75,6 +74,8 @@ This downloads the new reference assemblies, builds the mod and lists everything
 - BSIPA refuses to load mods if the game folder contains `.url` files or unexpected `.ini` files.
 - URP never calls `OnRenderImage` and ignores `depthTextureMode`. An exception in a render callback aborts the whole frame, headset included.
 - The game writes VR Resolution and Anti Aliasing to the shared URP asset, so they affect every camera. `DesktopRenderScale` undoes that for ours.
+- `CompatCheck` confuses nested classes with the same name in different namespaces, such as the `ObstacleConverter` classes. This gave three false alarms for CustomJSONData. Our own mod is not affected.
+- Known harmless log messages on 1.47.0: LeaderboardCore cannot patch `PanelView_SetIsLoaded`, because ScoreSaber 3.5.7 changed that part. Counters+ warns about a missing Heck, which is optional.
 
 ## First test of Camera2
 
@@ -93,8 +94,8 @@ Logs are in `Logs\_latest.log` in the game folder.
 
 ## Next steps
 
-1. First launch, then read the log and run the tests above. If the game does not start properly, try again without `Plugins\Camera2.dll`.
-2. Review the source builds of the missing mods and ask before installing them.
+1. Run the tests above in the game.
+2. Install the source builds, after the owner agrees, in small groups with a launch in between.
 3. Create the GitHub fork (needs `gh auth login`), then consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
 
 Paths and access details for the owner's computers are in `LOCAL.md` in the repository root, which git ignores.
