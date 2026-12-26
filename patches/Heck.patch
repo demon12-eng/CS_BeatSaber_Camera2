@@ -149,6 +149,27 @@ index a29d08c..eb2a1cb 100644
      {
          if (_config.NoteColoringDisabled)
          {
+diff --git a/Directory.Build.props b/Directory.Build.props
+new file mode 100644
+index 0000000..45942d5
+--- /dev/null
++++ b/Directory.Build.props
+@@ -0,0 +1,15 @@
++<Project>
++  <!-- Local build only: replaces LunaBSMod.Tasks 1.1.0 (login-only feed) with what its public source sets for configuration Release-1.46.0. -->
++  <PropertyGroup>
++    <DefineConstants>$(DefineConstants);RELEASE;V1_46_0;LATEST</DefineConstants>
++    <GameVersion>1.47.0</GameVersion>
++    <DebugType>portable</DebugType>
++    <Optimize>true</Optimize>
++    <BSMTProjectType>BSIPA</BSMTProjectType>
++    <GenerateManifest>true</GenerateManifest>
++  </PropertyGroup>
++  <ItemDefinitionGroup>
++    <Reference Private="False" />
++    <ProjectReference Private="False" />
++  </ItemDefinitionGroup>
++</Project>
 diff --git a/Heck/Heck.csproj b/Heck/Heck.csproj
 index b3e369d..ceb6bc2 100644
 --- a/Heck/Heck.csproj
