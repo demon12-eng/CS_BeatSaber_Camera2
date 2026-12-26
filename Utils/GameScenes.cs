@@ -17,8 +17,7 @@ namespace Camera2.Utils {
 		public static bool isSongPlaying => hasSongPlayer && audioTimeSyncController.state == IAudioTimeSource.State.Playing;
 
 
-		public static bool isInMultiplayer => HookMultiplayer.instance != null && 
-			HookMultiplayer.instance._lobbyGameStateController.state != MultiplayerLobbyState.None;
+		public static bool isInMultiplayer => HookMultiplayer.isInLobby;
 
 		public static GameObject GetMainCameraButReally() {
 			var a = Camera.main;

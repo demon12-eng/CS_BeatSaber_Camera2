@@ -31,17 +31,26 @@ namespace Camera2.Behaviours {
 			isPatched = true;
 
 			// This is URP internal, so if it changes we rather have cameras which follow the VR Resolution than none at all
+			MethodInfo target = null;
+
 			try {
 				imageScalingMode = AccessTools.Field(typeof(UniversalCameraData), "imageScalingMode");
 				imageScalingModeNone = Enum.Parse(imageScalingMode.FieldType, "None");
 
+				target = AccessTools.Method(typeof(UniversalRenderPipeline), "CreateCameraData");
+
 				Plugin.harmony.Patch(
-					AccessTools.Method(typeof(UniversalRenderPipeline), "CreateCameraData"),
+					target,
 					postfix: new HarmonyMethod(typeof(DesktopRenderScale), nameof(Postfix))
 				);
 			} catch(Exception ex) {
 				Plugin.Log.Warn("Could not make cameras independent from the ingame VR Resolution / Anti Aliasing:");
 				Plugin.Log.Warn(ex);
+
+				// Harmony keeps a failed patch registered, which would make later patches of the same method fail too
+				if(target != null) try {
+					Plugin.harmony.Unpatch(target, HarmonyPatchType.Postfix, Plugin.harmony.Id);
+				} catch { }
 			}
 		}
 

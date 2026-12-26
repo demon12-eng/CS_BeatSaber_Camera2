@@ -20,10 +20,9 @@ Background and sources: [RESEARCH.md](RESEARCH.md).
 
 ## Status (2026-12-25)
 
-- Done: rendering work for URP, merged into `main`. Builds for 1.46.0 and 1.47.0.
-- In progress: hooks that fail safely (`Compat/`), and a checker for new game versions (`tools/CompatCheck`).
-- BSIPA and the official mods are installed in the 1.47.0 game folder. **The game has not been launched with them yet.**
-- **Our Camera2 has never been run in the game.** It is not installed yet.
+- Done: rendering work for URP and fail-safe game hooks (`Compat/`), merged into `main`.
+- In progress: a checker for new game versions (`tools/CompatCheck`), and source builds of the missing mods.
+- BSIPA, the official mods and our Camera2 are installed in the 1.47.0 game folder. **The game has not been launched with any of them yet.**
 - Nothing has been pushed. No fork exists on GitHub yet.
 
 ## Building
@@ -39,10 +38,19 @@ The result is `bin\1.47.0\Release\Final\Plugins\Camera2.dll`. Always build with 
 
 `tools\get-mods.ps1` downloads official BeatMods releases with their dependencies and checks their hashes.
 
+## Where game updates are handled
+
+- `Compat/GamePatches.cs` lists every Harmony patch. **A new patch class must be added there, or it is not applied.** Each patch is applied on its own, so a game update only costs the feature whose hook broke.
+- `Compat/GameInternals.cs` holds the private game fields we read. If a field is renamed, add the new name next to the old one.
+- `Compat/Mods.cs` is the only way to reach other mods. SongCore, ScoreSaber and SiraUtil are optional and must not be referenced directly.
+- `Compat/CameraStartup.cs` creates the cameras, with a fallback if the startup hook does not fire.
+- On startup the log lists game, Unity and mod versions, and which hooks are OK, failed or skipped. Start there when something is broken.
+- `HarmonyPatches/GlobalFPSCap` could not be tested outside the game, so check the frame rate in the menu and in a song.
+
 ## Mods from the 1.40.8 setup
 
 - **Installed on 1.47.0:** BSIPA, SongCore, ScoreSaber 3.5.7 (from its GitHub releases), SiraUtil, SiraLocalizer, BSML, BS Utils, Counters+, HitScoreVisualizer, CustomSabersLite, PracticePlugin, IntroSkip, BeatSaverUpdater, BeatSaviorUI, HitsoundTweaks, Particle Overdrive, LeaderboardCore, SongRankedBadge, WhyIsThereNoLeaderboard, KeepMyOverridesPls, CameraUtils, AssetBundleLoadingTools and shared libraries.
-- **Need compiling** (`modpack` branches of the BeatSaber-Latest-Modpack organisation): BeatLeader, BetterSongList, BetterSort, BetterSongList-PlayCount, BetterSongSearch, PlaylistManager, BeatSaverDownloader, BeatSaverVoting, MappingExtensions, JDFixer, BetterPause, SongChartVisualizer, Tweaks55, AccSaber. Waiting for the owner's approval. A self-built BeatLeader may not be allowed to submit scores.
+- **Need compiling** (`modpack` branches of the BeatSaber-Latest-Modpack organisation): BeatLeader, BetterSongList, BetterSort, BetterSongList-PlayCount, BetterSongSearch, PlaylistManager, BeatSaverDownloader, BeatSaverVoting, MappingExtensions, JDFixer, BetterPause, SongChartVisualizer, Tweaks55, AccSaber. Approved by the owner on 2026-12-25; ask again before installing the results. A self-built BeatLeader may not be allowed to submit scores.
 - **Uncertain:** CustomJSONData (official 1.46.0 build), Heck, Chroma, NoodleExtensions, Vivify (official builds stop at 1.44.1).
 - **No 1.47 version found:** SongPlayHistory, TimeSyncStutterFix, AutoPauseStealth.
 
@@ -70,9 +78,9 @@ Logs are in `Logs\_latest.log` in the game folder.
 
 ## Next steps
 
-1. First launch with the official mods only, then read the log.
-2. Merge the hooks and checker branches, build, install Camera2, run the tests above.
-3. Build the missing mods, if approved.
+1. First launch, then read the log and run the tests above. If the game does not start properly, try again without `Plugins\Camera2.dll`.
+2. Merge the checker branch.
+3. Review the source builds of the missing mods and ask before installing them.
 4. Create the GitHub fork (needs `gh auth login`), then consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
 
 Paths and access details for the owner's computers are in `LOCAL.md` in the repository root, which git ignores.
