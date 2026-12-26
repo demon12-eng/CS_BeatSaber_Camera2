@@ -1,7 +1,9 @@
-﻿using System;
+﻿using Camera2.Managers;
+using System;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
 
 namespace Camera2.Behaviours {
 	class PositionableCam : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler {
@@ -21,8 +23,16 @@ namespace Camera2.Behaviours {
 		private MeshRenderer renderer;
 
 		public void Awake() {
-			hoverMaterial ??= new Material(Shader.Find("Hidden/Internal-DepthNormalsTexture"));
-			normalMaterial ??= new Material(Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(m => m.name == "MenuShockwave"));
+			if(normalMaterial == null) {
+				normalMaterial = CreateMarkerMaterial(Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(m => m.name == "MenuShockwave"));
+				if(normalMaterial.HasProperty("_Color"))
+					normalMaterial.color = new Color(255, 255, 175, 0.7f);
+			}
+
+			if(hoverMaterial == null) {
+				var hoverShader = Shader.Find("Hidden/Internal-DepthNormalsTexture");
+				hoverMaterial = hoverShader != null ? new Material(hoverShader) : CreateMarkerMaterial(null);
+			}
 
 			DontDestroyOnLoad(gameObject);
 
@@ -34,21 +44,44 @@ namespace Camera2.Behaviours {
 			camOrigin.transform.localEulerAngles = new Vector3(90f, 0, 0);
 
 			renderer = camOrigin.GetComponent<MeshRenderer>();
-			normalMaterial.color = new Color(255, 255, 175, 0.7f);
-			renderer.material = normalMaterial;
+			renderer.sharedMaterial = normalMaterial;
+			renderer.shadowCastingMode = ShadowCastingMode.Off;
 
 			camPreview = GameObject.CreatePrimitive(PrimitiveType.Quad);
 			Destroy(camPreview.GetComponent<Collider>());
 			camPreview.transform.parent = transform;
 
-			viewMaterial = new Material(Plugin.Shader_VolumetricBlit);
-			camPreview.GetComponent<MeshRenderer>().material = viewMaterial;
+			var previewRenderer = camPreview.GetComponent<MeshRenderer>();
+			previewRenderer.shadowCastingMode = ShadowCastingMode.Off;
+
+			var previewShader = ShaderManager.previewShader;
+			if(previewShader != null)
+				previewRenderer.sharedMaterial = viewMaterial = new Material(previewShader);
+			else // The camera can still be grabbed and moved, there is just nothing to show its image with
+				previewRenderer.enabled = false;
+		}
+
+		// If anything in here was to throw, the camera would not load at all just because of how its marker looks
+		static Material CreateMarkerMaterial(Material template) {
+			if(template != null)
+				return new Material(template);
+
+			var shader = Shader.Find("Unlit/Color") ?? Shader.Find("UI/Default");
+
+			return shader != null ? new Material(shader) : new Material(Canvas.GetDefaultCanvasMaterial());
+		}
+
+		void OnDestroy() {
+			// The other two materials are shared between all cameras
+			if(viewMaterial != null)
+				Destroy(viewMaterial);
 		}
 
 		public void SetSource(Cam2 cam) {
 			this.cam = cam;
 
-			viewMaterial.SetTexture(MainTex, cam.renderTexture);
+			if(viewMaterial != null)
+				viewMaterial.SetTexture(MainTex, cam.renderTexture);
 			SetPreviewPositionAndSize();
 		}
 
@@ -56,9 +89,9 @@ namespace Camera2.Behaviours {
 			var size = small ? cam.settings.previewScreenSize : Math.Min(cam.settings.previewScreenSize * 2f, 4);
 
 			if(cam.UCamera.aspect > 1f) {
-				camPreview.transform.localScale = new Vector3(size, size / cam.UCamera.aspect, 0);
+				camPreview.transform.localScale = new Vector3(size, size / cam.UCamera.aspect, 1);
 			} else {
-				camPreview.transform.localScale = new Vector3(size * cam.UCamera.aspect, size, 0);
+				camPreview.transform.localScale = new Vector3(size * cam.UCamera.aspect, size, 1);
 			}
 
 			if(cam.settings.worldCamUnderScreen) {
@@ -82,11 +115,11 @@ namespace Camera2.Behaviours {
 		}
 
 		public void OnPointerEnter(PointerEventData eventData) {
-			renderer.material = hoverMaterial;
+			renderer.sharedMaterial = hoverMaterial;
 		}
 
 		public void OnPointerExit(PointerEventData eventData) {
-			renderer.material = normalMaterial;
+			renderer.sharedMaterial = normalMaterial;
 		}
 	}
 }

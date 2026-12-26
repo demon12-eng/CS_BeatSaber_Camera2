@@ -36,7 +36,7 @@ namespace Camera2.Behaviours {
 	class CamPostProcessor : MonoBehaviour {
 		private static readonly int Threshold = Shader.PropertyToID("_Threshold");
 		private static readonly int HasDepth = Shader.PropertyToID("_HasDepth");
-		private static readonly int Width = Shader.PropertyToID("_Width");
+		private static readonly int CameraDepthTexture = Shader.PropertyToID("_CameraDepthTexture");
 
 		protected Cam2 cam;
 		protected CameraSettings settings => cam.settings;
@@ -53,69 +53,154 @@ namespace Camera2.Behaviours {
 			// Unity does not allow creating this while the component is being constructed
 			cmd ??= new CommandBuffer() { name = "Camera2 PostProcessing" };
 
+			hasFailed = false;
+
+			RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
 			RenderPipelineManager.endCameraRendering += OnEndCameraRendering;
 		}
 
 		void OnDisable() {
+			RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
 			RenderPipelineManager.endCameraRendering -= OnEndCameraRendering;
+
+			depthCapture?.Dispose();
+			depthCapture = null;
+		}
+
+		CamDepthCapture depthCapture;
+		bool hasFailed = false;
+
+		/*
+		 * Both of these are called from the middle of URPs render loop, which does not expect an exception here: It would
+		 * abort the entire frame, HMD included. So no matter what goes wrong, it may never leave these
+		 */
+		void OnBeginCameraRendering(ScriptableRenderContext context, Camera camera) {
+			if(cam == null || camera != cam.UCamera || hasFailed)
+				return;
+
+			try {
+				// The depth is only of interest for deciding what is transparent
+				if(cam.renderTexture == null || settings.PostProcessing.transparencyThreshold == 0f || cam.UCamera.depthTextureMode == DepthTextureMode.None)
+					return;
+
+				depthCapture ??= new CamDepthCapture(cam.UCamera);
+				depthCapture.Enqueue(cam.renderTexture);
+			} catch(Exception ex) {
+				Failed(ex);
+			}
 		}
 
 		void OnEndCameraRendering(ScriptableRenderContext context, Camera camera) {
 			if(cam == null || camera != cam.UCamera)
 				return;
 
-			var target = cam.renderTexture;
+			try {
+				if(cam.renderTexture != null)
+					Process(cam.renderTexture);
 
-			if(target != null && Plugin.ShaderMat_LuminanceKey) {
-				Plugin.ShaderMat_LuminanceKey.SetFloat(Threshold, settings.PostProcessing.transparencyThreshold);
-				Plugin.ShaderMat_LuminanceKey.SetFloat(HasDepth, cam.UCamera.depthTextureMode != DepthTextureMode.None ? 1 : 0);
-
-				var desc = target.descriptor;
-				desc.msaaSamples = 1;
-				desc.depthBufferBits = 0;
-
-				RenderTexture main = target;
-
-				void Apply(Material mat) {
-					var temp = RenderTexture.GetTemporary(desc);
-					temporaries.Add(temp);
-					cmd.Blit(main, temp, mat);
-
-					main = temp;
+				if(cmd.sizeInBytes != 0) {
+					// Material properties are shared between cameras, so the commands need to go out before the next camera changes them
+					context.ExecuteCommandBuffer(cmd);
+					context.Submit();
 				}
-
-				foreach(var shader in settings.PostProcessing.shaders) {
-					var loadedShader = ShaderManager.GetOrLoadShader(shader.assetBundlePath, shader.shaderName);
-					var shaderMat = loadedShader.shaderMat;
-
-					foreach(var prop in shader.properties) {
-						if(!loadedShader.propIds.TryGetValue(prop.Key, out var propId))
-							continue;
-
-						shaderMat.SetFloat(propId, prop.Value);
-					}
-
-					Apply(shaderMat);
-				}
-
-				Apply(Plugin.ShaderMat_LuminanceKey);
-
-				if(cam.isCurrentlySelectedInSettings)
-					Apply(Plugin.ShaderMat_Outline);
-
-				cmd.Blit(main, target);
-
-				// Material properties are shared between cameras, so the commands need to go out before the next camera changes them
-				context.ExecuteCommandBuffer(cmd);
-				context.Submit();
-				cmd.Clear();
-
-				foreach(var temp in temporaries)
-					RenderTexture.ReleaseTemporary(temp);
-				temporaries.Clear();
+			} catch(Exception ex) {
+				Failed(ex);
 			}
 
-			cam.PostprocessCompleted();
+			cmd.Clear();
+
+			foreach(var temp in temporaries)
+				RenderTexture.ReleaseTemporary(temp);
+			temporaries.Clear();
+
+			try {
+				cam.PostprocessCompleted();
+			} catch(Exception ex) {
+				if(!hasLoggedMiddlewareError)
+					Plugin.Log.Error(ex);
+				hasLoggedMiddlewareError = true;
+			}
+		}
+
+		bool hasLoggedMiddlewareError = false;
+
+		// Would otherwise be logged for every single frame
+		void Failed(Exception ex) {
+			if(!hasFailed) {
+				Plugin.Log.Error($"Post processing of Camera {cam.name} failed, showing it unprocessed:");
+				Plugin.Log.Error(ex);
+			}
+
+			hasFailed = true;
+		}
+
+		static bool IsUsable(Material mat) => mat != null && mat.shader != null && mat.shader.isSupported;
+
+		void Process(RenderTexture target) {
+			var desc = target.descriptor;
+			desc.msaaSamples = 1;
+			desc.depthBufferBits = 0;
+
+			RenderTexture main = target;
+
+			void Apply(Material mat) {
+				var temp = RenderTexture.GetTemporary(desc);
+				temporaries.Add(temp);
+				if(mat != null)
+					cmd.Blit(main, temp, mat);
+				else
+					cmd.Blit(main, temp);
+
+				main = temp;
+			}
+
+			if(hasFailed || !IsUsable(Plugin.ShaderMat_LuminanceKey)) {
+				/*
+				 * The game uses the alpha channel for its bloom, so shown as is most of the image would be transparent.
+				 * Making it opaque is what the shader is there for, without it we can get the same by copying the image
+				 * through a format that has no alpha
+				 */
+				desc.colorFormat = RenderTextureFormat.RGB111110Float;
+				Apply(null);
+				cmd.Blit(main, target);
+				return;
+			}
+
+			var depth = depthCapture?.Take();
+
+			Plugin.ShaderMat_LuminanceKey.SetFloat(Threshold, settings.PostProcessing.transparencyThreshold);
+			Plugin.ShaderMat_LuminanceKey.SetFloat(HasDepth, depth != null ? 1 : 0);
+
+			if(settings.PostProcessing.shaders != null) foreach(var shader in settings.PostProcessing.shaders) {
+				var loadedShader = ShaderManager.GetOrLoadShader(shader.assetBundlePath, shader.shaderName);
+				if(loadedShader == null || !IsUsable(loadedShader.shaderMat))
+					continue;
+
+				var shaderMat = loadedShader.shaderMat;
+
+				foreach(var prop in shader.properties) {
+					if(!loadedShader.propIds.TryGetValue(prop.Key, out var propId))
+						continue;
+
+					shaderMat.SetFloat(propId, prop.Value);
+				}
+
+				Apply(shaderMat);
+			}
+
+			if(depth != null)
+				cmd.SetGlobalTexture(CameraDepthTexture, depth);
+
+			Apply(Plugin.ShaderMat_LuminanceKey);
+
+			// Same as URP leaves it behind
+			if(depth != null)
+				cmd.SetGlobalTexture(CameraDepthTexture, Texture2D.blackTexture);
+
+			if(cam.isCurrentlySelectedInSettings && IsUsable(Plugin.ShaderMat_Outline))
+				Apply(Plugin.ShaderMat_Outline);
+
+			cmd.Blit(main, target);
 		}
 	}
 

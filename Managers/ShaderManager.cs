@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -51,11 +52,60 @@ namespace Camera2.Managers {
 			}
 		}
 
+		static Shader _previewShader;
+
+		/// <summary>
+		/// The shader for the screens that show the image of a camera ingame. Can be null.
+		/// </summary>
+		public static Shader previewShader {
+			get {
+				if(_previewShader == null)
+					_previewShader = LoadPreviewShader();
+
+				return _previewShader;
+			}
+		}
+
+		/*
+		 * Shaders/camera2preview is an AssetBundle by iPixelGalaxy, from the SlopSaber fork of Camera2 (MIT):
+		 * https://github.com/SlopSaber/CS_BeatSaber_Camera2 (Source: Shaders/VolumetricBlitURP.shader, Commit 70f299b)
+		 *
+		 * The VolumetricBlit in camera2utils has a pass for the front and one for the (mirrored) back. URP only ever draws
+		 * the first pass of those, so the back was missing. This one does both in a single pass, and is built with the
+		 * Unity version the game uses. The one in camera2utils remains as the fallback.
+		 */
+		static Shader LoadPreviewShader() {
+			try {
+				using(var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Camera2.Shaders.camera2preview")) {
+					var bundle = stream == null ? null : AssetBundle.LoadFromStream(stream);
+
+					if(bundle != null) {
+						var shader = bundle.LoadAsset<Shader>("assets/volumetricblit.shader");
+						bundle.Unload(false);
+
+						if(shader != null && shader.isSupported)
+							return shader;
+					}
+				}
+
+				Plugin.Log.Warn("The shader for the ingame camera preview is not usable, falling back to the old one");
+			} catch(Exception ex) {
+				Plugin.Log.Warn("Failed to load the shader for the ingame camera preview, falling back to the old one:");
+				Plugin.Log.Warn(ex);
+			}
+
+			if(Plugin.Shader_VolumetricBlit != null && Plugin.Shader_VolumetricBlit.isSupported)
+				return Plugin.Shader_VolumetricBlit;
+
+			return Shader.Find("Unlit/Texture");
+		}
+
 		static readonly Dictionary<string, LoadedShader> loadedShaderMats = new Dictionary<string, LoadedShader>();
 
 		static string GetShaderKey(string assetBundlePath, string shaderName) => $"{assetBundlePath}:{shaderName}";
 
 
+		// Loading custom shaders was never enabled in Camera2, so this returns null unless it already is loaded
 		public static LoadedShader GetOrLoadShader(string assetBundlePath, string shaderName, bool reload = false) {
 			var key = GetShaderKey(assetBundlePath, shaderName);
 
@@ -71,7 +121,7 @@ namespace Camera2.Managers {
 		}
 
 		public static void Reload() {
-			foreach(var shader in loadedShaderMats.Values)
+			foreach(var shader in loadedShaderMats.Values.ToArray())
 				GetOrLoadShader(shader.assetBundlePath, shader.shaderName, true);
 		}
 	}

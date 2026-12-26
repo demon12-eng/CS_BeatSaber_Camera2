@@ -14,7 +14,7 @@ namespace Camera2.Utils {
 		static readonly HashSet<(int, int)> mirrored = new HashSet<(int, int)>();
 
 		public static void Mirror(int fromLayer, int toLayer) {
-			if(fromLayer == toLayer || !mirrored.Add((fromLayer, toLayer)))
+			if(fromLayer == toLayer || mirrored.Contains((fromLayer, toLayer)))
 				return;
 
 			if(!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipelineAsset))
@@ -23,6 +23,9 @@ namespace Camera2.Utils {
 			var rendererDataList = Traverse.Create(pipelineAsset).Field<ScriptableRendererData[]>("m_RendererDataList").Value;
 			if(rendererDataList == null)
 				return;
+
+			// Only now, so that it is tried again the next time if there was nothing to apply it to yet
+			mirrored.Add((fromLayer, toLayer));
 
 			var fromBit = 1 << fromLayer;
 			var toBit = 1 << toLayer;
