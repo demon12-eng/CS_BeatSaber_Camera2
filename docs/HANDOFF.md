@@ -105,7 +105,9 @@ Decided by the owner on 2026-12-25. The main work starts once the 1.47 testing i
 
 - Our own version of BS Manager, based on https://github.com/Zagrios/bs-manager (GPL-3.0, TypeScript). A rewrite in Rust or another language is fine if it is worth it.
 - It should install only our own builds of the mods. Mods are rewritten or reused where their licence allows it, so that a game update does not depend on other people.
-- An agent was started on 2026-12-25 to prepare a base and a plan in the sibling folder `..\bs-manager`. See `docs\HANDOFF.md` and `docs\OWN-PLAN.md` there, if they exist.
+- A base exists since 2026-12-25 in the sibling folder `..\bs-manager` (branch `main-own`, and `feature/own-catalogue` which lists our own mods). Start with its `docs\HANDOFF.md` and `docs\OWN-PLAN.md`. Recommendation there: keep the current stack, no Rust rewrite.
+- Do not install that build or use it on the game folders yet: it still has the identity and update address of the original, and it can restore an outdated BSIPA backup.
+- Open decisions for the owner: name and icon, private or shared, default mod source, GitHub account, Linux and Oculus support.
 
 ## Next steps
 
