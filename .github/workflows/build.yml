@@ -1,0 +1,47 @@
+name: Build and check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Beat Saber ${{ matrix.game }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ['1.46.0', '1.47.0']
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
+
+      # Reference assemblies and dependency mods, downloaded by setup-refs.ps1
+      - uses: actions/cache@v6
+        with:
+          path: refs/${{ matrix.game }}
+          key: refs-${{ matrix.game }}-${{ hashFiles('tools/setup-refs.ps1') }}
+
+      - name: Build and check
+        shell: pwsh
+        run: ./tools/check.ps1 -GameVersion ${{ matrix.game }} -SelfTest
+
+      # GitHub zips artifacts itself. This uploads the content of the release zip, so the download is that zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Camera2-bs${{ matrix.game }}
+          path: bin/${{ matrix.game }}/Release/Final
+          if-no-files-found: error
