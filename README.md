@@ -1,5 +1,11 @@
 # Camera2
 
+> **Unofficial fork.** This is [Camera2 by Kinsi55](https://github.com/kinsi55/CS_BeatSaber_Camera2), changed to run on Beat Saber 1.46 and 1.47. It is based on the port by [BeatSaber-Latest-Modpack](https://github.com/BeatSaber-Latest-Modpack/CS_BeatSaber_Camera2). Please do not report problems with this version to the original author.
+>
+> - What changed, how to build it and how to update it for a new game version: [docs/HANDOFF.md](docs/HANDOFF.md)
+> - `tools/CompatCheck` lists what a new game version broke in a mod, without starting the game
+> - `patches/` holds our changes to other mods. Each mod keeps its own licence
+
 [Camera Plus](https://github.com/Snow1226/CameraPlus) rewritten from scratch with focus on a cleaner, more optimized code base
 
 Please see [**The Wiki**](https://github.com/kinsi55/CS_BeatSaber_Camera2/wiki) for details on how to properly use / configure Camera2

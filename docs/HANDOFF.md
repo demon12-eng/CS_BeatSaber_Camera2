@@ -24,7 +24,7 @@ Background and sources: [RESEARCH.md](RESEARCH.md).
 - The checker finds nothing broken on 1.46.0 or on the real 1.47.0 game files.
 - Source builds of the missing mods exist in `dist\source-mods` (git-ignored, with `REPORT.md`). Installed from there on 2026-12-25, not launched yet: CustomJSONData, Heck, Chroma, NoodleExtensions, JDFixer, BetterSongList, PlaylistManager, BeatLeader (with Reactive 2.0.0 and Yoga), Tweaks55 (no debris or particles, settings from 1.40.8). The others are not installed.
 - BSIPA, the official mods and our Camera2 are installed in the 1.47.0 game folder. First working session on 2026-12-25: menu and songs run, ScoreSaber uploaded scores, all 16 of our hooks loaded, 2 cameras were created and our mod logged no errors. The owner confirmed that the camera works and uses their existing settings, which were already in the 1.47.0 folder. The detailed tests below have not been done.
-- Nothing has been pushed. No fork exists on GitHub yet.
+- Published as a public fork on GitHub. Commit with the no-reply address that is set in this clone (`git config user.email`), never with a private one.
 
 ## Building
 
@@ -116,6 +116,6 @@ Decided by the owner on 2026-12-25. The main work starts once the 1.47 testing i
 
 1. Run the tests above in the game.
 2. The song menu freeze is fixed, and custom levels, Chroma and the camera work (confirmed by the owner on 2026-12-25). The old sabers Mechanica and Ninja work too. Chroma with the light fix is queued in `IPA\Pending` and not tested yet; the previous DLL is in `before-chroma-light-fix`. Chroma and NoodleExtensions were replaced with corrected builds before the first launch. The owner approved our own BeatLeader build, because the latest official one (0.10.666) is for 1.45. It is unknown whether the server accepts its scores. Replace it once an official 1.47 build exists; to remove it, delete `Plugins\BeatLeader.dll`.
-3. Create the GitHub fork (needs `gh auth login`), then consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
+3. Consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
 
 Paths and access details for the owner's computers are in `LOCAL.md` in the repository root, which git ignores.
