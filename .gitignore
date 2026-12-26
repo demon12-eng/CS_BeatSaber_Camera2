@@ -9,3 +9,5 @@ obj/
 /game/
 /refs/
 /dist/
+
+/.claude/
