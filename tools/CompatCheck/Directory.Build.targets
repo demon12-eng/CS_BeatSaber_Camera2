@@ -1,0 +1,3 @@
+<Project>
+	<!-- Exists so that the mods own Directory.Build.props / .targets in the repo root do not apply here -->
+</Project>
