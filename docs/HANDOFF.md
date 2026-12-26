@@ -97,7 +97,7 @@ Logs are in `Logs\_latest.log` in the game folder.
 ## Next steps
 
 1. Run the tests above in the game.
-2. Launch with the second group of mods and read the log. BeatLeader waits for the owner, because the latest official build (0.10.666) is for 1.45 and an own build may not be allowed to submit scores.
+2. Launch with the second group of mods and read the log. Chroma and NoodleExtensions were replaced with corrected builds before the first launch. BeatLeader waits for the owner, because the latest official build (0.10.666) is for 1.45 and an own build may not be allowed to submit scores.
 3. Create the GitHub fork (needs `gh auth login`), then consider contacting Kinsi, who is rewriting Camera2 without URP support so far.
 
 Paths and access details for the owner's computers are in `LOCAL.md` in the repository root, which git ignores.
