@@ -1,6 +1,11 @@
-
-bin/*
-obj/*
+bin/
+obj/
 *.user
-.vs/*
-.idea/*
+.vs/
+.idea/
+*.editorconfig
+
+# Never commit game files. game/ holds full Beat Saber copies, refs/ is made by tools/setup-refs.ps1
+/game/
+/refs/
+/dist/

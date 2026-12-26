@@ -5,8 +5,9 @@
 		<LangVersion>8</LangVersion>
 		<TreatWarningsAsErrors>false</TreatWarningsAsErrors>
 		<RootNamespace>Camera2</RootNamespace>
-		<LocalRefsDir Condition="Exists('..\Refs')">..\Refs</LocalRefsDir>
-		<BeatSaberDir>$(LocalRefsDir)</BeatSaberDir>
+		<LocalRefsDir>$(RefsRoot)\$(RefsVersion)</LocalRefsDir>
+		<BeatSaberDir Condition="'$(BeatSaberDir)' == ''">$(LocalRefsDir)</BeatSaberDir>
+		<DefaultItemExcludes>$(DefaultItemExcludes);game\**;refs\**;tools\**;tests\**;dist\**;obj\**;bin\**</DefaultItemExcludes>
 		<AppOutputBase>$(MSBuildProjectDirectory)\</AppOutputBase>
 		<Nullable>disable</Nullable>
 		<Product>Camera2</Product>
@@ -26,14 +27,14 @@
 		<DefineConstants>TRACE;DEBUG</DefineConstants>
 		<DebugSymbols>true</DebugSymbols>
 		<DebugType>portable</DebugType>
-		<OutputPath>bin\Debug</OutputPath>
+		<OutputPath>bin\$(RefsVersion)\Debug\</OutputPath>
 	</PropertyGroup>
 	<PropertyGroup Condition=" '$(Configuration)' == 'Dev' ">
 		<DefineConstants>TRACE;DEBUG;DEV</DefineConstants>
 	</PropertyGroup>
 	<PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
 		<DebugType>none</DebugType>
-		<OutputPath>bin\</OutputPath>
+		<OutputPath>bin\$(RefsVersion)\Release\</OutputPath>
 	</PropertyGroup>
 	<PropertyGroup Condition="$(DefineConstants.Contains('CIBuild')) OR '$(NCrunch)' == '1'">
 		<DisableCopyToPlugins>True</DisableCopyToPlugins>

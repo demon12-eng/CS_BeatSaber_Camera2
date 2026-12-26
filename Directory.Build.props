@@ -1,0 +1,10 @@
+<Project>
+	<PropertyGroup>
+		<!-- Game version to compile against. tools/setup-refs.ps1 creates refs\<version> -->
+		<RefsVersion Condition="'$(RefsVersion)' == ''">1.47.0</RefsVersion>
+		<RefsRoot Condition="'$(RefsRoot)' == ''">$(MSBuildThisFileDirectory)refs</RefsRoot>
+		<!-- Separate folders per version so several versions can be built at the same time -->
+		<BaseIntermediateOutputPath>obj\$(RefsVersion)\</BaseIntermediateOutputPath>
+		<MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
+	</PropertyGroup>
+</Project>
