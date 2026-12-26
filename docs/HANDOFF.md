@@ -96,6 +96,14 @@ Logs are in `Logs\_latest.log` in the game folder.
 9. Deleting a camera's json and pressing Ctrl+Shift+F1 removes the camera without an error.
 10. FPFC mode, and starting the headset after the game.
 
+## Planned next: our own mod manager
+
+Decided by the owner on 2026-12-25. The main work starts once the 1.47 testing is done and the owner is happy with it.
+
+- Our own version of BS Manager, based on https://github.com/Zagrios/bs-manager (GPL-3.0, TypeScript). A rewrite in Rust or another language is fine if it is worth it.
+- It should install only our own builds of the mods. Mods are rewritten or reused where their licence allows it, so that a game update does not depend on other people.
+- An agent was started on 2026-12-25 to prepare a base and a plan in the sibling folder `..\bs-manager`. See `docs\HANDOFF.md` and `docs\OWN-PLAN.md` there, if they exist.
+
 ## Next steps
 
 1. Run the tests above in the game.
