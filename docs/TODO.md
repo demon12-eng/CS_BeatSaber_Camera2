@@ -44,7 +44,7 @@ Questions for the owner: which maps stutter, is it in the headset or only on the
 
 ## 4. SaberDock
 
-- On the owner's PC, Steam is set to always run as administrator, so the game must be started with admin rights too (same in BS Manager). SaberDock's own prompt for that failed on 2026-12-28: `ElevatedHelperPidError`, "elevation exited before reporting the helper PID (code 0)", from `steam-launcher.service.ts`. SaberDock itself is now set to run as administrator, which works. Low priority, but others with this Steam setting would hit it: find the cause before SaberDock is released.
+- On the owner's PC, Steam is set to always run as administrator, so the game needs admin rights too (same in BS Manager). SaberDock's own prompt for that was broken and is fixed in `d81aff35`, installed on the main PC on 2026-12-28. Still to confirm: turn off "Run this program as an administrator" for `SaberDock.exe`, start the game from it, and accept the Windows prompt.
 - It also lists the Steam folder and could install mods there. Consider a lock for that entry, so it cannot be changed by accident.
 - Songs downloaded in one copy do not show up in the other. Sharing the song folder would solve that, but the two would no longer be separate.
 
