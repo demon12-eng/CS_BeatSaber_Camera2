@@ -9,13 +9,13 @@ Agreed with the owner on 2026-12-25. Finished items move to `HANDOFF.md`.
 - The 1.40.8 instance of BS Manager is not touched either.
 - Scores, settings and statistics of the game itself are in the Windows user folder, so all versions share them. BS Manager works the same way.
 
-## 1. First test of the separate instance
+## 1. Separate instance, still open
 
-1. Start SaberDock, choose 1.47.0 (not the entry with the Steam logo) and launch it.
-2. The menu shows up, with custom songs, playlists and the leaderboards.
-3. Camera2 0.7.1: see "Version 0.7.1" in `HANDOFF.md` for what to compare.
-4. Mods page of SaberDock: our mods have the badge "Ours" and are recognised as installed.
-5. Install or remove a harmless mod there, start the game again, and check that the Steam folder did not change.
+First test on 2026-12-28: started from SaberDock, more than two hours, 48 levels started, and the owner says it works. No error or warning from Camera2, 16 of 16 hooks OK. ScoreSaber reported 43 uploads. Still open:
+
+- The log shows no sign of a Noodle or Chroma map. The limit on scene searches in 0.7.1 only matters on such maps, so play one.
+- BeatLeader started 47 uploads, but its log does not say whether the server accepted them. Look at the owner's profile.
+- Install or remove a harmless mod in SaberDock, start the game again, and check that the Steam folder did not change.
 
 ## 2. Stutter with many custom songs and in long maps
 
@@ -36,15 +36,15 @@ Next steps:
 
 Questions for the owner: which maps stutter, is it in the headset or only on the monitor, and does 1.40.8 do it too?
 
-## 3. Release Camera2 0.7.1
+## 3. Camera2 releases
 
-- 0.7.0 was released on 2026-12-25 from commit `d08f9fb`. The DLL was built again without folder paths, its code is otherwise the same as the one the owner played with.
-- Release 0.7.1 after the test in the SaberDock instance, with the same notes on what it needs: BSIPA 4.3.8 and BSML 1.14.3 or newer.
-- Before a release, search the DLL for the user name. `PathMap` in `Camera2.csproj` keeps paths out since then. Builds of the other mods in `dist\source-mods` may still contain them.
+- 0.7.0 (commit `d08f9fb`) and 0.7.1 (commit `5186954`) are released for 1.47.0. Both DLLs were built again without folder paths. Their code is otherwise the same as the tested files (compared with ilspycmd).
+- Before a release, search the DLL for the user name. `PathMap` in `Camera2.csproj` keeps paths out. Builds of the other mods in `dist\source-mods` may still contain them.
 - Try it once with only BSIPA and BSML, in another copy of the game.
 
 ## 4. SaberDock
 
+- Launching as administrator failed on 2026-12-28: `ElevatedHelperPidError`, "elevation exited before reporting the helper PID (code 0)", from `steam-launcher.service.ts`. The next launch without it worked. Find the cause.
 - It also lists the Steam folder and could install mods there. Consider a lock for that entry, so it cannot be changed by accident.
 - Songs downloaded in one copy do not show up in the other. Sharing the song folder would solve that, but the two would no longer be separate.
 

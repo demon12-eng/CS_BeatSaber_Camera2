@@ -66,7 +66,7 @@ This downloads the new reference assemblies, builds the mod and lists everything
 - **Built from source** (`modpack` branches of the BeatSaber-Latest-Modpack organisation): BeatLeader, BetterSongList, BetterSort, BetterSongList-PlayCount, BetterSongSearch, PlaylistManager, BeatSaverDownloader, BeatSaverVoting, MappingExtensions, JDFixer, BetterPause, SongChartVisualizer, Tweaks55, AccSaber. Also built: Reactive 2.0.0 (needed by BeatLeader, use it instead of the BeatMods version), Heck, Chroma, NoodleExtensions, SongPlayHistory (our port), AutoPauseStealth (our build), TimeSyncStutterFix (optional). CustomJSONData is the official 1.46.0 build. BeatLeader also needs Yoga 3.2.1 from BeatMods, and whether its server accepts scores from this build is unknown. AccSaber exists in two variants, install at most one; the difference is explained in the report.
 - **Not possible:** Vivify. The camera and mirror code it hooks no longer exists in 1.47.0.
 
-## Version 0.7.1, not tested in the game yet
+## Version 0.7.1, tested and released on 2026-12-28
 
 The Steam folder keeps 0.7.0, which works. 0.7.1 is only in the separate SaberDock instance, see `TODO.md`. 0.7.1 only makes the camera cheaper:
 
