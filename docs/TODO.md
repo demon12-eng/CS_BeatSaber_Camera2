@@ -13,7 +13,7 @@ Agreed with the owner on 2026-12-25. Finished items move to `HANDOFF.md`.
 
 First test on 2026-12-28: started from SaberDock, more than two hours, 48 levels started, and the owner says it works. No error or warning from Camera2, 16 of 16 hooks OK. ScoreSaber reported 43 uploads. Still open:
 
-- The log shows no sign of a Noodle or Chroma map. The limit on scene searches in 0.7.1 only matters on such maps, so play one.
+- The owner played Chroma maps with 0.7.1, but no Noodle map yet. The limit on scene searches in 0.7.1 matters most there.
 - BeatLeader started 47 uploads, but its log does not say whether the server accepted them. Look at the owner's profile.
 - Install or remove a harmless mod in SaberDock, start the game again, and check that the Steam folder did not change.
 
@@ -44,7 +44,7 @@ Questions for the owner: which maps stutter, is it in the headset or only on the
 
 ## 4. SaberDock
 
-- Launching as administrator failed on 2026-12-28: `ElevatedHelperPidError`, "elevation exited before reporting the helper PID (code 0)", from `steam-launcher.service.ts`. The next launch without it worked. Find the cause.
+- On the owner's PC, Steam is set to always run as administrator, so the game must be started with admin rights too (same in BS Manager). SaberDock's own prompt for that failed on 2026-12-28: `ElevatedHelperPidError`, "elevation exited before reporting the helper PID (code 0)", from `steam-launcher.service.ts`. SaberDock itself is now set to run as administrator, which works. Low priority, but others with this Steam setting would hit it: find the cause before SaberDock is released.
 - It also lists the Steam folder and could install mods there. Consider a lock for that entry, so it cannot be changed by accident.
 - Songs downloaded in one copy do not show up in the other. Sharing the song folder would solve that, but the two would no longer be separate.
 
