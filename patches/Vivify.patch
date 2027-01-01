@@ -1,12 +1,12 @@
-Source: https://github.com/Aeroluna/Vivify
-Commit: 747c13f8b487ad5882dc4b6ef5027956e45048b6
+Source: https://github.com/StevenTheDemon/Vivify
+Commit: e808fab0e39b5ce298d4d511fc6045c2ba0fb4d4
 
 diff --git a/Directory.Build.props b/Directory.Build.props
 new file mode 100644
-index 0000000..45942d5
+index 0000000..4c56ae5
 --- /dev/null
 +++ b/Directory.Build.props
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,17 @@
 +<Project>
 +  <!-- Local build only: replaces LunaBSMod.Tasks 1.1.0 (login-only feed) with what its public source sets for configuration Release-1.46.0. -->
 +  <PropertyGroup>
@@ -14,6 +14,8 @@ index 0000000..45942d5
 +    <GameVersion>1.47.0</GameVersion>
 +    <DebugType>portable</DebugType>
 +    <Optimize>true</Optimize>
++    <!-- Keeps the folder of this computer out of the DLL -->
++    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
 +    <BSMTProjectType>BSIPA</BSMTProjectType>
 +    <GenerateManifest>true</GenerateManifest>
 +  </PropertyGroup>
@@ -22,8 +24,191 @@ index 0000000..45942d5
 +    <ProjectReference Private="False" />
 +  </ItemDefinitionGroup>
 +</Project>
+diff --git a/Vivify/HarmonyPatches/AddComponentsToCamera.cs b/Vivify/HarmonyPatches/AddComponentsToCamera.cs
+index 4952e19..8dedc65 100644
+--- a/Vivify/HarmonyPatches/AddComponentsToCamera.cs
++++ b/Vivify/HarmonyPatches/AddComponentsToCamera.cs
+@@ -1,14 +1,16 @@
++using System;
+ using System.Collections.Generic;
+ using JetBrains.Annotations;
+ using SiraUtil.Logging;
+ using UnityEngine;
++using UnityEngine.SceneManagement;
+ using Vivify.Controllers;
+ using Vivify.PostProcessing;
+ using Zenject;
+ 
+ namespace Vivify.HarmonyPatches;
+ 
+-internal class AddComponentsToCamera
++internal class AddComponentsToCamera : IDisposable
+ {
+     internal static AddComponentsToCamera? Instance { get; private set; }
+ 
+@@ -22,6 +24,22 @@ internal class AddComponentsToCamera
+         _log = log;
+         _container = container;
+         Instance = this;
++        SceneManager.sceneUnloaded += OnSceneUnloaded;
++    }
++
++    public void Dispose()
++    {
++        SceneManager.sceneUnloaded -= OnSceneUnloaded;
++        if (Instance == this)
++        {
++            Instance = null;
++        }
++    }
++
++    // Destroyed cameras would otherwise keep everything of a finished song in memory (found by Kinsi)
++    private void OnSceneUnloaded(Scene scene)
++    {
++        _injected.RemoveAll(component => component == null);
+     }
+ 
+     internal void EnsureComponents(GameObject gameObject)
+diff --git a/Vivify/HarmonyPatches/IndexMirrorByHash.cs b/Vivify/HarmonyPatches/IndexMirrorByHash.cs
+index 031bfab..bdd63ca 100644
+--- a/Vivify/HarmonyPatches/IndexMirrorByHash.cs
++++ b/Vivify/HarmonyPatches/IndexMirrorByHash.cs
+@@ -1,4 +1,5 @@
+-﻿using System.Collections.Generic;
++#if !LATEST
++using System.Collections.Generic;
+ using System.Reflection;
+ using System.Reflection.Emit;
+ using HarmonyLib;
+@@ -38,3 +39,5 @@ internal static class IndexMirrorByHash
+             .InstructionEnumeration();
+     }
+ }
++
++#endif
+diff --git a/Vivify/Installers/VivifyAppInstaller.cs b/Vivify/Installers/VivifyAppInstaller.cs
+index b4cb4f5..9358f51 100644
+--- a/Vivify/Installers/VivifyAppInstaller.cs
++++ b/Vivify/Installers/VivifyAppInstaller.cs
+@@ -19,7 +19,7 @@ internal class VivifyAppInstaller : Installer
+     {
+         Container.BindInstance(_config);
+         Container.BindInterfacesAndSelfTo<DepthShaderManager>().AsSingle();
+-        Container.Bind<AddComponentsToCamera>().AsSingle().NonLazy();
++        Container.BindInterfacesAndSelfTo<AddComponentsToCamera>().AsSingle().NonLazy();
+         Container.BindInterfacesAndSelfTo<FeaturesModule>().AsSingle();
+     }
+ }
+diff --git a/Vivify/PostProcessing/MainEffectRenderer.cs b/Vivify/PostProcessing/MainEffectRenderer.cs
+index c0c496f..0d1fe74 100644
+--- a/Vivify/PostProcessing/MainEffectRenderer.cs
++++ b/Vivify/PostProcessing/MainEffectRenderer.cs
+@@ -1,4 +1,5 @@
+-﻿using UnityEngine;
++#if !LATEST
++using UnityEngine;
+ 
+ namespace Vivify.PostProcessing;
+ 
+@@ -30,3 +31,5 @@ internal class MainEffectRenderer
+         }
+     }
+ }
++
++#endif
+diff --git a/Vivify/PostProcessing/PostProcessingController.cs b/Vivify/PostProcessing/PostProcessingController.cs
+index 927514f..a25077e 100644
+--- a/Vivify/PostProcessing/PostProcessingController.cs
++++ b/Vivify/PostProcessing/PostProcessingController.cs
+@@ -431,6 +431,7 @@ internal class PostProcessingController : CullingCameraController
+             if (renderTexture != null)
+             {
+                 renderTexture.Release();
++                Destroy(renderTexture);
+             }
+         }
+ 
+@@ -439,6 +440,7 @@ internal class PostProcessingController : CullingCameraController
+             if (renderTexture != null)
+             {
+                 renderTexture.Release();
++                Destroy(renderTexture);
+             }
+         }
+     }
+@@ -493,7 +495,6 @@ internal class PostProcessingController : CullingCameraController
+             RenderTextureDescriptor newDescriptor = descriptor;
+             newDescriptor.width = (int)((data.Width ?? descriptor.width) / data.XRatio);
+             newDescriptor.height = (int)((data.Height ?? descriptor.height) / data.YRatio);
+-            VivifyBlit.EnsureXrDescriptor(ref newDescriptor);
+ 
+             if (data.Format.HasValue)
+             {
+diff --git a/Vivify/PostProcessing/SecondaryCameraController.cs b/Vivify/PostProcessing/SecondaryCameraController.cs
+index 638e3c4..c23b078 100644
+--- a/Vivify/PostProcessing/SecondaryCameraController.cs
++++ b/Vivify/PostProcessing/SecondaryCameraController.cs
+@@ -308,6 +308,9 @@ internal class SecondaryCameraController : CullingCameraController
+             {
+                 _urpData.SetRenderer(rendererIndex);
+             }
++
++            // The cameras of Camera2 only draw to the desktop, so theirs must not draw to the headset either
++            _urpData.allowXRRendering = mainData.allowXRRendering;
+         }
+ 
+         _urpData.renderType = CameraRenderType.Base;
+diff --git a/Vivify/PostProcessing/UrpRenderPasses.cs b/Vivify/PostProcessing/UrpRenderPasses.cs
+index 4d37888..02488fd 100644
+--- a/Vivify/PostProcessing/UrpRenderPasses.cs
++++ b/Vivify/PostProcessing/UrpRenderPasses.cs
+@@ -113,7 +113,7 @@ internal sealed class VivifyBeginPass : ScriptableRenderPass
+             return;
+         }
+ 
+-        bool isXr = VivifyBlit.IsXrArray;
++        bool isXr = VivifyBlit.IsXrArray(cameraData);
+         controller.PrepareFrame(cameraData.cameraTargetDescriptor, camera.stereoActiveEye, isXr);
+ 
+         using (IUnsafeRenderGraphBuilder builder = renderGraph.AddUnsafePass<PassData>(
+@@ -184,7 +184,7 @@ internal sealed class VivifyEffectsPass : ScriptableRenderPass
+             passData.Order = _order;
+             passData.Color = color;
+             passData.Descriptor = cameraData.cameraTargetDescriptor;
+-            passData.IsXr = VivifyBlit.IsXrArray;
++            passData.IsXr = VivifyBlit.IsXrArray(cameraData);
+             passData.Eye = camera.stereoActiveEye;
+             passData.CameraData = cameraData;
+             passData.View0 = cameraData.GetViewMatrix(0);
+@@ -276,7 +276,7 @@ internal sealed class VivifySecondaryCapturePass : ScriptableRenderPass
+             return;
+         }
+ 
+-        bool isXr = VivifyBlit.IsXrArray;
++        bool isXr = VivifyBlit.IsXrArray(cameraData);
+         if (!controller.PrepareCapture(cameraData.cameraTargetDescriptor, camera.stereoActiveEye, isXr))
+         {
+             return;
+diff --git a/Vivify/PostProcessing/VivifyBlit.cs b/Vivify/PostProcessing/VivifyBlit.cs
+index 2e39ad3..6c5375a 100644
+--- a/Vivify/PostProcessing/VivifyBlit.cs
++++ b/Vivify/PostProcessing/VivifyBlit.cs
+@@ -18,7 +18,12 @@ internal static class VivifyBlit
+ 
+     private static Mesh? _quadMesh;
+ 
+-    internal static bool IsXrArray => TextureXR.useTexArray;
++    // TextureXR.useTexArray is true for the whole game as soon as a headset is used. Cameras that only draw to the
++    // desktop, such as those of Camera2, still have normal textures.
++    internal static bool IsXrArray(UniversalCameraData cameraData)
++    {
++        return TextureXR.useTexArray && cameraData.xr.enabled;
++    }
+ 
+     internal static void EnsureXrDescriptor(ref RenderTextureDescriptor descriptor)
+     {
 diff --git a/Vivify/Vivify.csproj b/Vivify/Vivify.csproj
-index dcee923..413b746 100644
+index 4c84df6..20b21c3 100644
 --- a/Vivify/Vivify.csproj
 +++ b/Vivify/Vivify.csproj
 @@ -88,9 +88,8 @@
